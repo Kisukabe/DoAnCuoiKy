@@ -1,0 +1,59 @@
+task,task_group
+text-generation,NLP
+text-classification,NLP
+token-classification,NLP
+feature-extraction,NLP
+fill-mask,NLP
+sentence-similarity,NLP
+translation,NLP
+question-answering,NLP
+summarization,NLP
+zero-shot-classification,NLP
+text-ranking,NLP
+table-question-answering,NLP
+multiple-choice,NLP
+table-to-text,NLP
+text-retrieval,NLP
+text2text-generation,NLP
+image-classification,Computer Vision
+image-feature-extraction,Computer Vision
+object-detection,Computer Vision
+zero-shot-image-classification,Computer Vision
+image-segmentation,Computer Vision
+depth-estimation,Computer Vision
+video-classification,Computer Vision
+mask-generation,Computer Vision
+keypoint-detection,Computer Vision
+zero-shot-object-detection,Computer Vision
+text-to-image,Generative Visual
+image-to-image,Generative Visual
+image-to-video,Generative Visual
+text-to-video,Generative Visual
+image-to-3d,Generative Visual
+video-to-video,Generative Visual
+image-text-to-video,Generative Visual
+text-to-3d,Generative Visual
+unconditional-image-generation,Generative Visual
+image-text-to-image,Generative Visual
+automatic-speech-recognition,Audio / Speech
+text-to-speech,Audio / Speech
+audio-to-audio,Audio / Speech
+audio-classification,Audio / Speech
+text-to-audio,Audio / Speech
+voice-activity-detection,Audio / Speech
+image-text-to-text,Multimodal
+any-to-any,Multimodal
+image-to-text,Multimodal
+video-text-to-text,Multimodal
+visual-question-answering,Multimodal
+audio-text-to-text,Multimodal
+visual-document-retrieval,Multimodal
+document-question-answering,Multimodal
+robotics,Other
+time-series-forecasting,Other
+reinforcement-learning,Other
+other,Other
+tabular-classification,Other
+graph-ml,Other
+tabular-regression,Other
+no_pipeline_tag,Unknown

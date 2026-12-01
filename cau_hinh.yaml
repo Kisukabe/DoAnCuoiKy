@@ -1,0 +1,26 @@
+duong_dan:
+  raw: data/raw
+  external: data/external
+  interim: data/interim
+  processed: data/processed
+  hinh: ket_qua/hinh
+  bang: ket_qua/bang
+  nhat_ky: ket_qua/nhat_ky.log
+  tom_tat: ket_qua/tom_tat.json
+  task_mapping: data/external/task_mapping.csv
+
+nguon:
+  repo_models: Kisukabe/hf-models-raw-2022-2026
+  repo_papers: Kisukabe/openalex-papers-raw-2022-2026
+  file_models:
+    likes: hf_models_raw.jsonl
+    downloads: hf_models_downloads_ext.jsonl
+    merged: hf_models_merged.jsonl
+  file_papers: openalex_papers_raw.jsonl
+
+tham_so:
+  ngay_bat_dau: "2022-01-01"
+  ngay_khoa_so: "2026-10-31"
+  top_n_nhom: 10000        # Câu 2: cỡ mỗi nhóm tải nhiều / yêu thích
+  so_model_toi_thieu: 30   # Câu 3: bỏ tác vụ có n nhỏ hơn
+  nguong_nhan_hiem: 0.005  # 0.5% cho hiển thị biểu đồ
