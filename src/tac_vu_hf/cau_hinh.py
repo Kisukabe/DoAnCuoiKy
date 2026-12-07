@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from datetime import date
 
 import yaml
 
@@ -51,10 +52,24 @@ def doc_cau_hinh(duong_dan_yaml: str | Path = "cau_hinh.yaml") -> CauHinh:
             duong_dan[khoa_thu_muc].mkdir(parents=True, exist_ok=True)
 
     # Kiểm tra tham số thời gian cơ bản
-    ngay_bd = str(raw["tham_so"].get("ngay_bat_dau", ""))
-    ngay_ks = str(raw["tham_so"].get("ngay_khoa_so", ""))
-    if not ngay_bd or not ngay_ks or ngay_bd > ngay_ks:
-        raise ValueError(f"Khoảng thời gian cấu hình không hợp lệ: {ngay_bd} -> {ngay_ks}")
+    try:
+        ngay_bd = date.fromisoformat(
+        str(raw["tham_so"]["ngay_bat_dau"])
+        )
+
+        ngay_ks = date.fromisoformat(
+        str(raw["tham_so"]["ngay_khoa_so"])
+        )
+
+    except (KeyError, ValueError, TypeError) as e:
+        raise ValueError(
+            "Cấu hình ngày không hợp lệ."
+        ) from e
+
+    if ngay_bd > ngay_ks:
+        raise ValueError(
+        "Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày khóa sổ."
+    )
 
     return CauHinh(
         thu_muc_goc=thu_muc_goc,

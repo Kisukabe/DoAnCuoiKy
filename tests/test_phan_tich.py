@@ -1,44 +1,71 @@
-"""Kiểm thử mô-đun phân tích EDA (phan_tich.py)."""
-
+"""Kiểm thử tích hợp EDA từ đúng ba CSV sạch, không ghi đè kết quả."""
 from pathlib import Path
-
 import pandas as pd
 import pytest
+from src.tac_vu_hf.cau_hinh import doc_cau_hinh
+from src.tac_vu_hf.phan_tich import PhanTichTacVu
 
-from tac_vu_hf.cau_hinh import doc_cau_hinh
-from tac_vu_hf.lam_sach import LamSachModels
-from tac_vu_hf.nap import NapDuLieu
-from tac_vu_hf.phan_tich import PhanTichTacVu
-
-
-def _du_lieu_sach_mau():
+@pytest.fixture(scope="module")
+def du_lieu():
     goc = Path(__file__).resolve().parent.parent
     ch = doc_cau_hinh(goc / "cau_hinh.yaml")
-    df_raw = NapDuLieu(ch).doc_jsonl(goc / "tests" / "du_lieu_mau" / "models_mau.jsonl")
-    kq = LamSachModels(ch).chay(df_raw, luu_ket_qua=False)
-    return ch, kq
+    p = ch.duong_dan["processed"]
+    models = pd.read_csv(p / "models_clean.csv", dtype={"id": "string", "in_likes_sample": "boolean", "in_downloads_sample": "boolean"})
+    papers = pd.read_csv(p / "papers_clean.csv", dtype={"work_id": "string"})
+    links = pd.read_csv(p / "paper_task_clean.csv", dtype={"work_id": "string"})
+    return ch, models, papers, links
 
+@pytest.fixture(scope="module")
+def ket_qua(du_lieu):
+    ch, models, papers, links = du_lieu
+    return PhanTichTacVu(ch).chay(models, links, papers, luu_ket_qua=False)
 
-def test_khoi_tao_va_chay_khung_phan_tich():
-    """Kiểm tra lớp PhanTichTacVu khởi tạo từ cấu hình và gọi chay() không lỗi."""
-    ch, kq = _du_lieu_sach_mau()
-    pt = PhanTichTacVu(ch)
-    ket_qua = pt.chay(kq["models_clean"])
-    assert isinstance(ket_qua, dict)
+def test_du_lieu_dau_vao(du_lieu):
+    _, m, p, l = du_lieu
+    assert not m.empty and not p.empty and not l.empty
+    assert m["id"].notna().all()    
+    assert m["id"].is_unique
 
+    assert p["work_id"].notna().all()
+    assert p["work_id"].is_unique
 
-def test_giao_dien_phuong_thuc_cau_hoi_eda():
-    """Xác nhận đủ 3 phương thức Câu 1, 2, 3 (cập nhật assertion khi hoàn thiện Phần B)."""
-    ch, kq = _du_lieu_sach_mau()
-    pt = PhanTichTacVu(ch)
+    assert l["work_id"].notna().all()
 
-    with pytest.raises(NotImplementedError):
-        pt.ty_trong_theo_nam(kq["models_clean"])
+    assert not l.duplicated(
+        ["work_id", "task"]
+    ).any()
 
-    with pytest.raises(NotImplementedError):
-        pt.so_sanh_hai_nhom(kq["models_top_downloads"], kq["models_top_likes"])
+    assert l["work_id"].isin(p["work_id"]).all()
 
-    with pytest.raises(NotImplementedError):
-        pt.trung_vi_va_toc_do_tang(kq["models_clean"])
+def test_cau1(ket_qua, du_lieu):
+    _, m, _, _ = du_lieu
+    b = ket_qua["cau1_ty_trong_task_group_theo_nam"]
+    assert b.so_luong.sum() == len(m)
+    assert b.groupby("year").ty_trong_pct.sum().sub(100).abs().lt(1e-8).all()
 
-    assert isinstance(kq["models_clean"], pd.DataFrame)
+def test_cau2(ket_qua, du_lieu):
+    ch, *_ = du_lieu
+    n = ch.tham_so["top_n_nhom"]
+    b = ket_qua["cau2_so_sanh_task_group"]
+    assert b.downloads_count.sum() == b.likes_count.sum() == n
+    assert b.downloads_share_pct.sum() == pytest.approx(100)
+    assert b.likes_share_pct.sum() == pytest.approx(100)
+    j = ket_qua["cau2_chong_lan_jaccard"].iloc[0]
+    assert j.n_union == 2*n-j.n_overlap
+    assert j.jaccard == pytest.approx(j.n_overlap/j.n_union)
+
+def test_cau3(ket_qua, du_lieu):
+    ch, _, _, links = du_lieu
+    b = ket_qua["cau3_proxy_toc_do_tang"].set_index("task")
+    expected = links.groupby("task")["work_id"].nunique().reindex(b.index, fill_value=0)
+    assert b.so_bai_bao.eq(expected).all()
+    assert b.n_co_trich_dan.le(b.so_bai_bao).all()
+    r = ket_qua["cau3_xep_hang_va_do_ben"]
+    assert not r.empty
+    assert r.n.ge(ch.tham_so["so_model_toi_thieu"]).all()
+    assert r.B2_n.ge(ch.tham_so["so_model_toi_thieu"]).all()
+    assert r.task.ne("no_pipeline_tag").all()
+
+def test_bang_dau_ra(ket_qua):
+    assert len(ket_qua) == 15
+    assert all(isinstance(b, pd.DataFrame) for b in ket_qua.values())

@@ -1,28 +1,826 @@
-"""Khung mô-đun trực quan hóa (Phần B) dành cho thành viên vẽ biểu đồ."""
+
+"""Mô-đun trực quan hóa kết quả phân tích tác vụ AI trên Hugging Face."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
+import matplotlib
+matplotlib.use("Agg")  # Xuất PNG, không cần cửa sổ GUI.
+import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
+import seaborn as sns
 
-from .lop_co_so import LopCoSo
+from .lop_co_so import (
+    LopCoSo,
+    BangRongError,
+    ThieuCotError,
+)
 
 
 class VeBieuDoTacVu(LopCoSo):
-    """Vẽ biểu đồ từ các bảng phân tích và lưu PNG ra ket_qua/hinh/."""
+    """Trực quan hóa dữ liệu và lưu biểu đồ dưới dạng PNG."""
 
-    def ve_ty_trong_theo_nam(self, bang: pd.DataFrame) -> None:
-        """Câu 1: Stacked bar 100% theo năm và line chart top-10 tác vụ."""
-        raise NotImplementedError("Thành viên trực quan triển khai tại đây.")
+    def __init__(
+        self,
+        cau_hinh: Any = None,
+        logger: Any = None,
+        thu_muc_ra: str | Path | None = None,
+        dpi: int | None = None,
+    ) -> None:
 
-    def ve_so_sanh_nhom(self, bang: pd.DataFrame) -> None:
-        """Câu 2: Grouped bar so sánh tỷ trọng downloads vs likes."""
-        raise NotImplementedError("Thành viên trực quan triển khai tại đây.")
+        super().__init__(
+            cau_hinh=cau_hinh,
+            logger=logger,
+        )
+
+        if thu_muc_ra is None:
+            if cau_hinh is not None:
+                thu_muc_ra = cau_hinh.duong_dan["hinh"]
+            else:
+                thu_muc_ra = Path("ket_qua/hinh")
+
+        self.thu_muc_ra = Path(thu_muc_ra)
+        self.thu_muc_ra.mkdir(parents=True, exist_ok=True)
+
+        self.dpi = dpi if dpi is not None else int(getattr(cau_hinh, "tham_so", {}).get("dpi", 150))
+        self._danh_sach_hinh: list[Path] = []
+
+        sns.set_theme(style="whitegrid")
+
+    @property
+    def danh_sach_hinh(self) -> list[Path]:
+        """Trả về danh sách biểu đồ đã xuất."""
+        return self._danh_sach_hinh.copy()
+
+    # ==================================================
+    # A. PHƯƠNG THỨC HỖ TRỢ
+    # ==================================================
+
+    def kiem_tra_bang(
+        self,
+        df: pd.DataFrame,
+        cac_cot: list[str],
+    ) -> None:
+        """Kiểm tra DataFrame và các cột cần thiết."""
+
+        if df.empty:
+            raise BangRongError(
+                "Không thể vẽ biểu đồ từ bảng rỗng."
+            )
+
+        cot_thieu = [
+            cot for cot in cac_cot
+            if cot not in df.columns
+        ]
+
+        if cot_thieu:
+            raise ThieuCotError(
+                f"Thiếu các cột để vẽ biểu đồ: {cot_thieu}"
+            )
+
+    def _ghi_chu_thoi_gian(self, ax: plt.Axes) -> None:
+        ngay = getattr(self.cau_hinh, "tham_so", {}).get("ngay_khoa_so")
+        if ngay is not None:
+            moc = pd.Timestamp(ngay)
+            ax.set_xlabel(f"{ax.get_xlabel()} — đến {moc:%d/%m/%Y}")
+
+    def luu_hinh(
+        self,
+        fig: plt.Figure,
+        ten_tep: str,
+    ) -> Path:
+        """Lưu biểu đồ và ghi nhận lịch sử thực thi."""
+
+        duong_dan = self.thu_muc_ra / ten_tep
+
+        try:
+            fig.tight_layout()
+
+            fig.savefig(
+                duong_dan,
+                dpi=self.dpi,
+                bbox_inches="tight",
+                facecolor="white",
+            )
+        finally:
+            plt.close(fig)
+
+        self._danh_sach_hinh.append(duong_dan)
+
+        self.ghi_buoc(
+            ten_buoc="Xuất biểu đồ",
+            chi_tiet=str(duong_dan),
+        )
+
+        return duong_dan
+
+    # ==================================================
+    # B. BIỂU ĐỒ TỔNG QUAN
+    # ==================================================
+
+    def ve_tong_quan(
+        self,
+        df: pd.DataFrame,
+    ) -> None:
+        """Vẽ các biểu đồ mô tả tập dữ liệu models."""
+
+        self.kiem_tra_bang(
+            df,
+            ["year", "task_group", "downloads", "likes"],
+        )
+
+        # Hình 01: Số lượng model theo năm
+
+        bang_nam = (
+            df.groupby("year")
+            .size()
+            .sort_index()
+        )
+
+        fig, ax = plt.subplots(figsize=(10, 6))
+
+        bang_nam.plot.bar(
+            ax=ax,
+            color="#3975B7",
+        )
+
+        ax.set_title("Số lượng mô hình theo năm")
+        ax.set_xlabel("Năm tạo mô hình")
+        self._ghi_chu_thoi_gian(ax)
+        ax.set_ylabel("Số lượng mô hình")
+        ax.tick_params(axis="x", rotation=0)
+
+        for container in ax.containers:
+            ax.bar_label(container, padding=3)
+
+        self.luu_hinh(
+            fig,
+            "01_so_luong_model_theo_nam.png",
+        )
+
+        # Hình 02: Phân bố nhóm tác vụ
+
+        bang_task = (
+            df["task_group"]
+            .value_counts()
+            .sort_values()
+        )
+
+        fig, ax = plt.subplots(figsize=(10, 7))
+
+        bang_task.plot.barh(
+            ax=ax,
+            color="#3975B7",
+        )
+
+        ax.set_title("Phân bố mô hình theo nhóm tác vụ")
+        ax.set_xlabel("Số lượng mô hình")
+        ax.set_ylabel("Nhóm tác vụ")
+
+        self.luu_hinh(
+            fig,
+            "02_phan_bo_nhom_tac_vu.png",
+        )
+
+        # Hình 03 và 04: Histogram downloads, likes
+
+        for cot, stt in [
+            ("downloads", "03"),
+            ("likes", "04"),
+        ]:
+
+            gia_tri = pd.to_numeric(
+                df[cot],
+                errors="coerce",
+            ).dropna()
+
+            gia_tri = gia_tri[
+                (gia_tri >= 0)
+                & np.isfinite(gia_tri)
+            ]
+
+            if gia_tri.empty:
+                raise BangRongError(
+                    f"Không có giá trị hợp lệ trong {cot}."
+                )
+
+            fig, ax = plt.subplots(figsize=(10, 6))
+
+            sns.histplot(
+                np.log1p(gia_tri),
+                bins=40,
+                ax=ax,
+                color="#3975B7",
+            )
+
+            ax.set_title(f"Phân bố lượt {cot}")
+            ax.set_xlabel(f"ln(1 + {cot})")
+            ax.set_ylabel("Số lượng mô hình")
+
+            self.luu_hinh(
+                fig,
+                f"{stt}_phan_bo_{cot}.png",
+            )
+
+    # ==================================================
+    # C. CÂU HỎI 1
+    # Cơ cấu và sự thay đổi nhóm tác vụ theo thời gian
+    # ==================================================
+
+    def ve_ty_trong_theo_nam(
+        self,
+        bang: pd.DataFrame,
+    ) -> None:
+        """Vẽ cơ cấu, xu hướng, heatmap và thứ hạng."""
+
+        self.kiem_tra_bang(
+            bang,
+            [
+                "year",
+                "task_group",
+                "so_luong",
+                "ty_trong_pct",
+            ],
+        )
+
+        pivot = bang.pivot(
+            index="year",
+            columns="task_group",
+            values="ty_trong_pct",
+        ).sort_index()
+
+        pivot = pivot.fillna(0)
+
+        # Hình 05: 100% stacked bar
+
+        fig, ax = plt.subplots(figsize=(12, 7))
+
+        pivot.plot.bar(
+            stacked=True,
+            ax=ax,
+            colormap="tab20",
+        )
+
+        ax.set_title(
+            "Cơ cấu nhóm tác vụ AI theo năm"
+        )
+
+        ax.set_xlabel("Năm tạo mô hình")
+        self._ghi_chu_thoi_gian(ax)
+        ax.set_ylabel("Tỷ trọng (%)")
+        ax.set_ylim(0, 100)
+        ax.tick_params(axis="x", rotation=0)
+
+        ax.legend(
+            title="Nhóm tác vụ",
+            bbox_to_anchor=(1.02, 1),
+            loc="upper left",
+        )
+
+        self.luu_hinh(
+            fig,
+            "05_co_cau_tac_vu_theo_nam.png",
+        )
+
+        # Chọn 10 nhóm có tổng số model cao nhất
+
+        top_task = (
+            bang.groupby("task_group")["so_luong"]
+            .sum()
+            .nlargest(10)
+            .index
+            .tolist()
+        )
+
+        pivot_top = pivot[top_task]
+
+        # Hình 06: Line chart
+
+        fig, ax = plt.subplots(figsize=(12, 7))
+
+        pivot_top.plot(
+            ax=ax,
+            marker="o",
+            linewidth=2,
+            colormap="tab10",
+        )
+
+        ax.set_title(
+            "Xu hướng tỷ trọng các nhóm tác vụ"
+        )
+
+        ax.set_xlabel("Năm tạo mô hình")
+        self._ghi_chu_thoi_gian(ax)
+        ax.set_ylabel("Tỷ trọng (%)")
+        ax.set_xticks(pivot_top.index)
+
+        ax.legend(
+            bbox_to_anchor=(1.02, 1),
+            loc="upper left",
+        )
+
+        self.luu_hinh(
+            fig,
+            "06_xu_huong_top10_tac_vu.png",
+        )
+
+        # Hình 07: Heatmap số lượng model
+
+        pivot_count = bang.pivot(
+            index="task_group",
+            columns="year",
+            values="so_luong",
+        ).fillna(0)
+
+        fig, ax = plt.subplots(figsize=(12, 8))
+
+        sns.heatmap(
+            pivot_count,
+            annot=True,
+            fmt=".0f",
+            cmap="Blues",
+            ax=ax,
+        )
+
+        ax.set_title(
+            "Số lượng mô hình theo nhóm tác vụ và năm"
+        )
+
+        ax.set_xlabel("Năm tạo mô hình")
+        self._ghi_chu_thoi_gian(ax)
+        ax.set_ylabel("Nhóm tác vụ")
+
+        self.luu_hinh(
+            fig,
+            "07_heatmap_tac_vu_theo_nam.png",
+        )
+
+        # Hình 08: Bump chart
+
+        thu_hang = pivot.where(
+            pivot > 0
+        ).rank(
+            axis=1,
+            ascending=False,
+            method="min",
+        )
+
+        fig, ax = plt.subplots(figsize=(12, 7))
+
+        for task in top_task:
+            ax.plot(
+                thu_hang.index,
+                thu_hang[task],
+                marker="o",
+                linewidth=2,
+                label=task,
+            )
+
+        ax.invert_yaxis()
+
+        ax.set_title(
+            "Sự thay đổi thứ hạng của các nhóm tác vụ"
+        )
+
+        ax.set_xlabel("Năm tạo mô hình")
+        self._ghi_chu_thoi_gian(ax)
+        ax.set_ylabel("Thứ hạng")
+        ax.set_xticks(thu_hang.index)
+
+        ax.legend(
+            bbox_to_anchor=(1.02, 1),
+            loc="upper left",
+        )
+
+        self.luu_hinh(
+            fig,
+            "08_thu_hang_tac_vu.png",
+        )
+
+    # ==================================================
+    # D. CÂU HỎI 2
+    # So sánh nhóm phổ biến theo downloads và likes
+    # ==================================================
+
+    def ve_so_sanh_nhom(
+        self,
+        bang: pd.DataFrame,
+    ) -> None:
+        """So sánh cơ cấu hai nhóm phổ biến."""
+
+        self.kiem_tra_bang(
+            bang,
+            [
+                "task_group",
+                "downloads_share_pct",
+                "likes_share_pct",
+            ],
+        )
+
+        bang = bang.copy()
+
+        # Hình 09: Grouped bar
+
+        pivot = bang.set_index("task_group")[
+            [
+                "downloads_share_pct",
+                "likes_share_pct",
+            ]
+        ]
+
+        pivot = pivot.sort_values(
+            "downloads_share_pct",
+            ascending=False,
+        )
+
+        fig, ax = plt.subplots(figsize=(13, 7))
+
+        pivot.plot.bar(
+            ax=ax,
+            color=["#3975B7", "#EE9345"],
+        )
+
+        ax.set_title(
+            "So sánh cơ cấu Top downloads và Top likes"
+        )
+
+        ax.set_xlabel("Nhóm tác vụ")
+        ax.set_ylabel("Tỷ trọng (%)")
+
+        ax.legend(
+            ["Top downloads", "Top likes"]
+        )
+
+        ax.tick_params(axis="x", rotation=45)
+
+        self.luu_hinh(
+            fig,
+            "09_so_sanh_downloads_likes.png",
+        )
+
+        # Hình 10: Diverging bar chart
+
+        bang["chenh_lech"] = (
+            bang["downloads_share_pct"]
+            - bang["likes_share_pct"]
+        )
+
+        bang = bang.sort_values("chenh_lech")
+
+        mau = np.where(
+            bang["chenh_lech"] >= 0,
+            "#3975B7",
+            "#EE9345",
+        )
+
+        fig, ax = plt.subplots(figsize=(10, 8))
+
+        ax.barh(
+            bang["task_group"],
+            bang["chenh_lech"],
+            color=mau,
+        )
+
+        ax.axvline(
+            0,
+            color="black",
+            linewidth=1,
+        )
+
+        ax.set_title(
+            "Chênh lệch tỷ trọng giữa hai nhóm"
+        )
+
+        ax.set_xlabel(
+            "Tỷ trọng downloads - likes (điểm %)"
+        )
+
+        ax.set_ylabel("Nhóm tác vụ")
+
+        self.luu_hinh(
+            fig,
+            "10_chenh_lech_downloads_likes.png",
+        )
+
+    def ve_tuong_quan(
+        self,
+        df: pd.DataFrame,
+    ) -> None:
+        """Vẽ mối liên hệ giữa downloads và likes."""
+
+        self.kiem_tra_bang(
+            df,
+            ["downloads", "likes", "task_group"],
+        )
+
+        bang = df[
+            ["downloads", "likes", "task_group"]
+        ].copy()
+
+        for cot in ["downloads", "likes"]:
+            bang[cot] = pd.to_numeric(
+                bang[cot],
+                errors="coerce",
+            )
+
+        bang = bang.replace(
+            [np.inf, -np.inf],
+            np.nan,
+        ).dropna()
+
+        bang = bang[
+            (bang["downloads"] >= 0)
+            & (bang["likes"] >= 0)
+        ].copy()
+
+        if bang.empty:
+            raise BangRongError(
+                "Không có dữ liệu hợp lệ để vẽ tương quan."
+            )
+
+        bang["log_downloads"] = np.log1p(
+            bang["downloads"]
+        )
+
+        bang["log_likes"] = np.log1p(
+            bang["likes"]
+        )
+
+        # Hình 11: Scatter plot
+
+        fig, ax = plt.subplots(figsize=(11, 7))
+
+        sns.scatterplot(
+            data=bang,
+            x="log_downloads",
+            y="log_likes",
+            hue="task_group",
+            alpha=0.35,
+            s=18,
+            linewidth=0,
+            ax=ax,
+        )
+
+        ax.set_title(
+            "Mối liên hệ giữa downloads và likes"
+        )
+
+        ax.set_xlabel("ln(1 + downloads)")
+        ax.set_ylabel("ln(1 + likes)")
+
+        ax.legend(
+            bbox_to_anchor=(1.02, 1),
+            loc="upper left",
+        )
+
+        self.luu_hinh(
+            fig,
+            "11_tuong_quan_downloads_likes.png",
+        )
+
+    # ==================================================
+    # E. CÂU HỎI 3
+    # Xác định những nhóm tác vụ nổi bật
+    # ==================================================
 
     def ve_ma_tran_noi_bat(self, bang: pd.DataFrame) -> None:
-        """Câu 3: Ma trận 2 trục (log median downloads vs tốc độ tăng)."""
-        raise NotImplementedError("Thành viên trực quan triển khai tại đây.")
+        """Vẽ đúng hai chỉ số và tập task đã đủ điều kiện xếp hạng."""
+        x, y = "median_log_downloads", "B2_median_downloads_per_month"
+        self.kiem_tra_bang(bang, ["task", x, y, "quadrant", "rank_final", "median_downloads", "B1_cagr_pct"])
+        data = bang.replace([np.inf, -np.inf], np.nan).dropna(subset=[x, y]).copy()
+        if data.empty:
+            raise BangRongError("Không có task đủ điều kiện xếp hạng.")
+        fig, ax = plt.subplots(figsize=(14, 8))
+        nhan = {"Noi bat": "Nổi bật", "On dinh": "Ổn định", "Moi noi": "Mới nổi", "Ngach": "Ngách"}
+        data["nhom"] = data["quadrant"].map(nhan).fillna(data["quadrant"])
+        sns.scatterplot(data=data, x=x, y=y, hue="nhom", s=65, ax=ax)
+        ax.axvline(data[x].median(), linestyle="--", color="gray")
+        ax.axhline(data[y].median(), linestyle="--", color="gray")
+        for i, (_, row) in enumerate(data.nsmallest(10, "rank_final").iterrows()):
+            ax.annotate(row["task"], (row[x], row[y]), xytext=(5, 5 + 8*(i%3)), textcoords="offset points", fontsize=8)
+        ax.set_yscale("symlog", linthresh=1)
+        ax.set(title="Ma trận nổi bật theo tác vụ (task đủ điều kiện)", xlabel="Trung vị ln(1 + downloads)", ylabel="B2: trung vị downloads/tháng (trục symlog)")
+        ax.legend(title="Phân nhóm")
+        self.luu_hinh(fig, "12_ma_tran_noi_bat.png")
+        top = data.nsmallest(15, "rank_final").sort_values("median_downloads")
+        fig, ax = plt.subplots(figsize=(11, 8))
+        ax.barh(top["task"], top["median_downloads"], color="#3975B7")
+        ax.set(title="Trung vị downloads — 15 task xếp hạng cao", xlabel="Median downloads", ylabel="Task")
+        self.luu_hinh(fig, "13_median_downloads.png")
+        b1 = data.dropna(subset=["B1_cagr_pct"]).nlargest(15, "B1_cagr_pct").sort_values("B1_cagr_pct")
+        if not b1.empty:
+            fig, ax = plt.subplots(figsize=(11, 8))
+            ax.barh(b1["task"], b1["B1_cagr_pct"], color=np.where(b1["B1_cagr_pct"] >= 0, "#29966F", "#D95C59"))
+            ax.axvline(0, color="black", linewidth=1)
+            ax.set(title="B1: CAGR trung vị downloads giữa các cohort (15 task cao nhất)", xlabel="CAGR (%) — không phải tăng trưởng lượt tải theo thời gian", ylabel="Task")
+            self.luu_hinh(fig, "14_toc_do_tang_truong.png")
+        else:
+            self.logger.warning("Không có B1 hợp lệ; bỏ qua hình 14.")
 
-    def chay(self, *args: Any, **kwargs: Any) -> None:
-        self.logger.info("Bước bieu_do (Phần B) chưa được triển khai — bỏ qua.")
+    # ==================================================
+    # F. BIỂU ĐỒ BỔ TRỢ
+    # ==================================================
+
+    def ve_phan_bo_theo_tac_vu(
+        self,
+        df: pd.DataFrame,
+    ) -> None:
+        """So sánh phân bố downloads giữa các task."""
+
+        self.kiem_tra_bang(
+            df,
+            ["task", "downloads"],
+        )
+
+        bang = df[
+            ["task", "downloads"]
+        ].copy()
+
+        bang["downloads"] = pd.to_numeric(
+            bang["downloads"],
+            errors="coerce",
+        )
+
+        bang = bang.dropna()
+
+        bang = bang[
+            (bang["downloads"] >= 0)
+            & np.isfinite(bang["downloads"])
+        ].copy()
+
+        if bang.empty:
+            raise BangRongError(
+                "Không có downloads hợp lệ."
+            )
+
+        bang["log_downloads"] = np.log1p(
+            bang["downloads"]
+        )
+
+        top_n = int(getattr(self.cau_hinh, "tham_so", {}).get("top_task", 15))
+        top = df["task"].value_counts().head(top_n).index
+        bang = bang[bang["task"].isin(top)]
+        if bang.empty:
+            raise BangRongError("Không có downloads hợp lệ trong Top task.")
+        thu_tu = (
+            bang.groupby("task")["downloads"]
+            .median()
+            .sort_values(ascending=False)
+            .index
+            .tolist()
+        )
+
+        # Hình 15: Box plot
+
+        fig, ax = plt.subplots(figsize=(12, 8))
+
+        sns.boxplot(
+            data=bang,
+            x="log_downloads",
+            y="task",
+            order=thu_tu,
+            showfliers=True,
+            color="#80B3DF",
+            ax=ax,
+        )
+
+        ax.set_title(
+            "Phân bố downloads theo Top task"
+        )
+
+        ax.set_xlabel("ln(1 + downloads)")
+        ax.set_ylabel("Task")
+
+        self.luu_hinh(
+            fig,
+            "15_boxplot_downloads.png",
+        )
+
+    def ve_bang_bo_sung(self, cac_bang: dict[str, pd.DataFrame]) -> None:
+        """Vẽ thêm kết quả EDA từ các bảng phân tích, không tính lại chỉ số."""
+        for ten, cot_thoi_gian, file, title in [
+            ("cau1_ty_trong_top15_task_theo_nam", "year", "16_top_task_theo_nam.png", "Tỷ trọng Top task theo năm"),
+            ("cau1_ty_trong_theo_quy", "quarter", "17_top_task_theo_quy.png", "Tỷ trọng Top task theo quý"),
+        ]:
+            if ten not in cac_bang:
+                continue
+            bang = cac_bang[ten]
+            self.kiem_tra_bang(bang, ["task", cot_thoi_gian, "ty_trong_pct"])
+            pivot = bang.pivot(index=cot_thoi_gian, columns="task", values="ty_trong_pct").sort_index()
+            fig, ax = plt.subplots(figsize=(14, 7))
+            pivot.plot(ax=ax, marker="o", linewidth=1.5)
+            ax.set(title=title, xlabel="Năm" if cot_thoi_gian == "year" else "Quý", ylabel="Tỷ trọng (%) trên toàn mẫu từng kỳ")
+            self._ghi_chu_thoi_gian(ax)
+            ax.legend(bbox_to_anchor=(1.02, 1), loc="upper left")
+            self.luu_hinh(fig, file)
+        ten = "cau2_kiem_tra_do_nhay"
+        if ten in cac_bang:
+            bang = cac_bang[ten]
+            self.kiem_tra_bang(bang, ["task_group", "sample", "chenh_lech_pp"])
+            fig, ax = plt.subplots(figsize=(10, 6))
+            sns.heatmap(bang.pivot(index="task_group", columns="sample", values="chenh_lech_pp"), annot=True, fmt=".2f", center=0, cmap="RdBu_r", ax=ax)
+            ax.set_title("Độ nhạy chênh lệch tỷ trọng (điểm phần trăm)")
+            self.luu_hinh(fig, "18_do_nhay_co_mau.png")
+        ten = "cau2_tuong_quan_spearman"
+        if ten in cac_bang:
+            bang = cac_bang[ten].sort_values("spearman")
+            self.kiem_tra_bang(bang, ["task_group", "spearman"])
+            fig, ax = plt.subplots(figsize=(10, 6))
+            ax.barh(bang["task_group"], bang["spearman"], color="#3975B7")
+            ax.axvline(0, color="black", linewidth=1)
+            ax.set(xlim=(-1, 1), title="Tương quan hạng Spearman", xlabel="Spearman rho")
+            self.luu_hinh(fig, "19_spearman.png")
+        ten = "cau3_xep_hang_va_do_ben"
+        if ten in cac_bang:
+            bang = cac_bang[ten]
+            self.kiem_tra_bang(bang, ["task", "rank_final", "rank_sau_loai"])
+            top = bang.nsmallest(15, "rank_final").sort_values("rank_final", ascending=False)
+            fig, ax = plt.subplots(figsize=(11, 8))
+            for i, (_, row) in enumerate(top.iterrows()):
+                ax.plot([row["rank_final"], row["rank_sau_loai"]], [i, i], color="gray")
+            ax.scatter(top["rank_final"], range(len(top)), label="Gốc", color="#3975B7")
+            ax.scatter(top["rank_sau_loai"], range(len(top)), label="Sau loại outlier", color="#EE9345", marker="x")
+            ax.set_yticks(range(len(top)), top["task"])
+            ax.set(title="Độ bền thứ hạng Top 15", xlabel="Thứ hạng (1 là tốt nhất)")
+            ax.legend()
+            self.luu_hinh(fig, "20_do_ben_xep_hang.png")
+
+    # ==================================================
+    # G. ĐIỀU PHỐI TOÀN BỘ QUÁ TRÌNH
+    # ==================================================
+
+    def chay(
+        self,
+        df: pd.DataFrame,
+        bang_cau1: pd.DataFrame | None = None,
+        bang_cau2: pd.DataFrame | None = None,
+        bang_cau3: pd.DataFrame | None = None,
+        *,
+        cac_bang: dict[str, pd.DataFrame] | None = None,
+    ) -> list[Path]:
+        """Điều phối quá trình trực quan hóa."""
+
+        self._danh_sach_hinh.clear()
+
+        self.logger.info(
+            "Bắt đầu trực quan hóa dữ liệu."
+        )
+
+        self.ve_tong_quan(df)
+
+        if bang_cau1 is not None:
+            self.ve_ty_trong_theo_nam(bang_cau1)
+        else:
+            self.logger.warning(
+                "Chưa cung cấp bảng phân tích Câu 1."
+            )
+
+        if bang_cau2 is not None:
+            self.ve_so_sanh_nhom(bang_cau2)
+        else:
+            self.logger.warning(
+                "Chưa cung cấp bảng phân tích Câu 2."
+            )
+
+        self.ve_tuong_quan(df)
+
+        if bang_cau3 is not None:
+            self.ve_ma_tran_noi_bat(bang_cau3)
+        else:
+            self.logger.warning(
+                "Chưa cung cấp bảng phân tích Câu 3."
+            )
+
+        if "task" in df.columns:
+            self.ve_phan_bo_theo_tac_vu(df)
+        elif bang_cau3 is not None:
+            raise ThieuCotError("Thiếu task để vẽ boxplot Câu 3.")
+        if cac_bang is not None:
+            self.ve_bang_bo_sung(cac_bang)
+
+        self.logger.info(
+            "Hoàn tất trực quan hóa: %d biểu đồ.",
+            len(self._danh_sach_hinh),
+        )
+
+        return self.danh_sach_hinh
+
+
+# ======================================================
+# H. PUBLIC API
+# ======================================================
+
+def ve_bieu_do(
+    df: pd.DataFrame,
+    thu_muc_ra: str | Path,
+) -> list[Path]:
+    """Vẽ biểu đồ mô tả dữ liệu và trả về đường dẫn ảnh."""
+
+    bo_ve = VeBieuDoTacVu(
+        thu_muc_ra=thu_muc_ra,
+    )
+
+    return bo_ve.chay(df)

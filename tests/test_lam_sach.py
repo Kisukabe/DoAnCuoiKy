@@ -1,7 +1,172 @@
-"""Khung kiểm thử cho mô-đun làm sạch (Mục 5.5 DoAn_CuoiKy.pdf).
+"""Kiểm thử tích hợp module nạp và làm sạch dữ liệu."""
 
-TODO (Bước 10): Bổ sung kiểm thử cho:
-- Trường hợp thường (lam_sach không sửa df gốc, gọi 2 lần kết quả giống nhau)
-- 3 ca biên bắt buộc: bảng rỗng, thiếu cột bắt buộc, cột toàn giá trị thiếu
-- 1 kiểm thử bất biến: đối chiếu thong_ke_lam_sach() với số liệu tính tay
-"""
+from src.tac_vu_hf.cau_hinh import doc_cau_hinh
+from src.tac_vu_hf.nap import NapDuLieu
+from src.tac_vu_hf.lam_sach import xuat_ba_bang_sach
+from src.tac_vu_hf.lop_co_so import thiet_lap_logger
+
+
+def main():
+
+    # 1. Khởi tạo cấu hình và logger
+    cau_hinh = doc_cau_hinh()
+
+    logger = thiet_lap_logger(
+        duong_dan=cau_hinh.duong_dan["nhat_ky"]
+    )
+
+    # 2. Nạp và concat dữ liệu
+    nap = NapDuLieu(
+        cau_hinh=cau_hinh,
+        logger=logger,
+    )
+
+    du_lieu = nap.chay(
+        tu_dong_tai=False,
+        nap_papers=True,
+    )
+
+    # 3. Kiểm tra dữ liệu thô
+    print("\n===== DỮ LIỆU THÔ =====")
+
+    for ten, bang in du_lieu.items():
+        print(f"{ten}: {bang.shape}")
+
+    # 4. Làm sạch và liên kết dữ liệu
+    ket_qua = xuat_ba_bang_sach(
+        models_raw=du_lieu["models_raw"],
+        papers_raw=du_lieu["papers_raw"],
+        cau_hinh=cau_hinh,
+        logger=logger,
+    )
+
+    models_clean = ket_qua["models_clean"]
+    papers_clean = ket_qua["papers_clean"]
+    paper_task_clean = ket_qua["paper_task_clean"]
+
+    # 5. Kiểm tra kích thước đầu ra
+    print("\n===== DỮ LIỆU SAU LÀM SẠCH =====")
+
+    for ten, bang in ket_qua.items():
+        print(f"{ten}: {bang.shape}")
+
+    # 6. Kiểm tra ID trùng lặp
+    print("\n===== KIỂM TRA TRÙNG LẶP =====")
+
+    model_trung = models_clean["id"].duplicated().sum()
+
+    paper_trung = papers_clean["work_id"].duplicated().sum()
+
+    paper_task_trung = paper_task_clean.duplicated(
+        subset=["work_id", "task"]
+    ).sum()
+
+    print("Models trùng ID:", model_trung)
+    print("Papers trùng work_id:", paper_trung)
+    print("Paper-task trùng:", paper_task_trung)
+
+    assert model_trung == 0, "Models còn ID trùng!"
+    assert paper_trung == 0, "Papers còn work_id trùng!"
+    assert paper_task_trung == 0, "Paper-task còn trùng!"
+
+    # 7. Kiểm tra nguồn models
+    print("\n===== KIỂM TRA NGUỒN MODELS =====")
+
+    first = models_clean["in_first_data"].fillna(False)
+    open_data = models_clean["in_open_data"].fillna(False)
+
+    print("Thuộc First Data:", first.sum())
+    print("Thuộc Open Data:", open_data.sum())
+
+    print("Chỉ First Data:", (first & ~open_data).sum())
+    print("Chỉ Open Data:", (~first & open_data).sum())
+    print("Thuộc cả hai:", (first & open_data).sum())
+    print("Không thuộc nguồn nào:", (~first & ~open_data).sum())
+
+    assert (first | open_data).all(), (
+        "Có model không xác định được nguồn!"
+    )
+
+    # 8. Kiểm tra nguồn papers
+    print("\n===== KIỂM TRA NGUỒN PAPERS =====")
+
+    oa = papers_clean["in_openalex"].fillna(False)
+    hf = papers_clean["in_huggingface"].fillna(False)
+
+    print("Thuộc OpenAlex:", oa.sum())
+    print("Thuộc Hugging Face:", hf.sum())
+
+    print("Chỉ OpenAlex:", (oa & ~hf).sum())
+    print("Chỉ Hugging Face:", (~oa & hf).sum())
+    print("Thuộc cả hai:", (oa & hf).sum())
+    print("Không thuộc nguồn nào:", (~oa & ~hf).sum())
+
+    assert (oa | hf).all(), (
+        "Có paper không xác định được nguồn!"
+    )
+
+    # 9. Kiểm tra phân bố nhóm tác vụ
+    print("\n===== PHÂN BỐ NHÓM TÁC VỤ =====")
+
+    print(
+        models_clean["task_group"].value_counts(
+            dropna=False
+        )
+    )
+
+    # 10. Kiểm tra chất lượng liên kết paper-task
+    print("\n===== KIỂM TRA LIÊN KẾT PAPER-TASK =====")
+
+    tong_papers = papers_clean["work_id"].nunique()
+
+    papers_da_ghep = paper_task_clean["work_id"].nunique()
+
+    papers_chua_ghep = tong_papers - papers_da_ghep
+
+    ty_le_ghep = (
+        papers_da_ghep / tong_papers * 100
+        if tong_papers else 0
+    )
+
+    print("Tổng số papers:", tong_papers)
+    print("Số papers ghép được:", papers_da_ghep)
+    print("Số papers chưa ghép:", papers_chua_ghep)
+    print("Số liên kết paper-task:", len(paper_task_clean))
+    print(f"Tỷ lệ ghép thành công: {ty_le_ghep:.2f}%")
+
+    assert paper_task_clean["work_id"].isin(
+        papers_clean["work_id"]
+    ).all(), "Có liên kết chứa work_id không hợp lệ!"
+
+    assert not models_clean.empty, "Models clean rỗng!"
+    assert not papers_clean.empty, "Papers clean rỗng!"
+
+    if paper_task_clean.empty:
+        print("CẢNH BÁO: Không có liên kết paper-task!")
+
+    # 11. Kiểm tra mức độ đầy đủ của papers
+    print("\n===== CHẤT LƯỢNG DỮ LIỆU PAPERS =====")
+
+    cac_cot = [
+        "arxiv_id",
+        "doi",
+        "cited_by_count",
+        "hf_upvotes",
+        "hf_num_comments",
+        "hf_github_stars",
+    ]
+
+    for cot in cac_cot:
+        so_hop_le = papers_clean[cot].notna().sum()
+        ty_le = so_hop_le / len(papers_clean) * 100
+
+        print(
+            f"{cot}: {so_hop_le:,}/{len(papers_clean):,}"
+            f" ({ty_le:.2f}%)"
+        )
+
+    print("\nHoàn thành kiểm thử nạp và làm sạch dữ liệu!")
+
+
+if __name__ == "__main__":
+    main()
