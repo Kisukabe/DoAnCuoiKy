@@ -38,8 +38,7 @@ def _nap(ch: CauHinh, logger: logging.Logger, tu_dong_tai: bool) -> dict[str, pd
 def _lam_sach(ch: CauHinh, logger: logging.Logger, raw: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     from src.tac_vu_hf.lam_sach import _bang_sach
 
-    return _bang_sach(models_raw=raw['models_raw'], openalex_raw=raw['openalex_raw'],
-                      hf_papers_raw=raw['hf_papers_raw'], cau_hinh=ch, logger=logger)
+    return _bang_sach(models_raw=raw['models_raw'], papers_raw=raw['papers_raw'], cau_hinh=ch, logger=logger)
 
 
 def _doc_models(ch: CauHinh) -> pd.DataFrame:
