@@ -505,81 +505,90 @@ class VeBieuDoTacVu(LopCoSo):
             "10_chenh_lech_downloads_likes.png",
         )
 
-    def ve_tuong_quan(
-        self,
-        df: pd.DataFrame,
-    ) -> None:
-        """Vẽ mối liên hệ giữa downloads và likes."""
+    def ve_co_cau_top(self, bang: pd.DataFrame) -> None:
+        """Hình 11: cơ cấu nhóm tác vụ trong Top Likes và Top Downloads."""
+        cac_cot = ["likes_share_pct", "downloads_share_pct"]
+        self.kiem_tra_bang(bang, ["task_group", *cac_cot])
 
-        self.kiem_tra_bang(
-            df,
-            ["downloads", "likes", "task_group"],
-        )
+        pivot = bang.set_index("task_group")[cac_cot].apply(
+            pd.to_numeric, errors="coerce"
+        ).sort_index()
+        if (
+            pivot.index.has_duplicates
+            or pivot.index.isna().any()
+            or not np.isfinite(pivot.to_numpy()).all()
+            or (pivot < 0).any().any()
+            or not np.allclose(pivot.sum(axis=0), 100, atol=0.1, rtol=0)
+        ):
+            raise ValueError("Tỷ trọng nhóm tác vụ phải hợp lệ và tổng mỗi mẫu bằng 100%.")
 
-        bang = df[
-            ["downloads", "likes", "task_group"]
-        ].copy()
+        # Cùng thứ tự và màu nhóm tác vụ như Hình 05.
+        mau_nhom = {
+            "Audio / Speech": "#1f77b4",
+            "Computer Vision": "#ffbb78",
+            "Generative Visual": "#d62728",
+            "Multimodal": "#8c564b",
+            "NLP": "#f7b6d2",
+            "Other": "#bcbd22",
+            "Unknown": "#9edae5",
+        }
+        nhan = ["Top Likes", "Top Downloads"]
+        for i, cot in enumerate(["likes_count", "downloads_count"]):
+            if cot in bang.columns:
+                dem = pd.to_numeric(bang[cot], errors="coerce")
+                if dem.notna().all() and (dem >= 0).all():
+                    nhan[i] += f"\n(n = {dem.sum():,.0f})"
 
+        fig, ax = plt.subplots(figsize=(9, 7))
+        day = np.zeros(2)
+        for i, (nhom, row) in enumerate(pivot.iterrows()):
+            gia_tri = row.to_numpy(dtype=float)
+            mau = mau_nhom.get(nhom, plt.get_cmap("tab20")(i % 20))
+            cot = ax.bar(
+                nhan, gia_tri, bottom=day, width=0.58,
+                color=mau, edgecolor="white", linewidth=0.8, label=nhom,
+            )
+            # Không chèn nhãn vào các đoạn quá nhỏ để tránh chồng chữ.
+            r, g, b = matplotlib.colors.to_rgb(mau)
+            mau_chu = "white" if 0.299*r + 0.587*g + 0.114*b < 0.52 else "#222222"
+            ax.bar_label(
+                cot, labels=[f"{v:.2f}%" if v >= 4 else "" for v in gia_tri],
+                label_type="center", fontsize=10, color=mau_chu,
+            )
+            day += gia_tri
+
+        ax.set_title("Cơ cấu nhóm tác vụ AI trong Top Likes và Top Downloads")
+        ax.set_ylabel("Tỷ trọng số mô hình (%)")
+        ax.set_xlabel("Nhóm mô hình")
+        ax.set_ylim(0, 100)
+        ax.set_yticks(np.arange(0, 101, 20))
+        ax.grid(axis="x", visible=False)
+        ax.set_axisbelow(True)
+        ax.legend(title="Nhóm tác vụ", bbox_to_anchor=(1.02, 1), loc="upper left")
+
+        # Giữ tên tệp cũ để ghi đè Hình 11 và tương thích notebook/tóm tắt.
+        self.luu_hinh(fig, "11_tuong_quan_downloads_likes.png")
+
+    def _co_cau_top_tu_models(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Tạo bảng mô tả Top N trong df khi dùng API vẽ độc lập, không có bảng Câu 2."""
+        self.kiem_tra_bang(df, ["task_group", "downloads", "likes"])
+        data = df[["task_group", "downloads", "likes"]].copy()
         for cot in ["downloads", "likes"]:
-            bang[cot] = pd.to_numeric(
-                bang[cot],
-                errors="coerce",
-            )
-
-        bang = bang.replace(
-            [np.inf, -np.inf],
-            np.nan,
-        ).dropna()
-
-        bang = bang[
-            (bang["downloads"] >= 0)
-            & (bang["likes"] >= 0)
-        ].copy()
-
-        if bang.empty:
-            raise BangRongError(
-                "Không có dữ liệu hợp lệ để vẽ tương quan."
-            )
-
-        bang["log_downloads"] = np.log1p(
-            bang["downloads"]
-        )
-
-        bang["log_likes"] = np.log1p(
-            bang["likes"]
-        )
-
-        # Hình 11: Scatter plot
-
-        fig, ax = plt.subplots(figsize=(11, 7))
-
-        sns.scatterplot(
-            data=bang,
-            x="log_downloads",
-            y="log_likes",
-            hue="task_group",
-            alpha=0.35,
-            s=18,
-            linewidth=0,
-            ax=ax,
-        )
-
-        ax.set_title(
-            "Mối liên hệ giữa downloads và likes"
-        )
-
-        ax.set_xlabel("ln(1 + downloads)")
-        ax.set_ylabel("ln(1 + likes)")
-
-        ax.legend(
-            bbox_to_anchor=(1.02, 1),
-            loc="upper left",
-        )
-
-        self.luu_hinh(
-            fig,
-            "11_tuong_quan_downloads_likes.png",
-        )
+            data[cot] = pd.to_numeric(data[cot], errors="coerce")
+        data = data.replace([np.inf, -np.inf], np.nan).dropna()
+        data = data[(data["downloads"] >= 0) & (data["likes"] >= 0)]
+        if data.empty:
+            raise BangRongError("Không có dữ liệu hợp lệ để vẽ cơ cấu Top N.")
+        n = min(int(getattr(self.cau_hinh, "tham_so", {}).get("top_n_nhom", 10000)), len(data))
+        if n < 1:
+            raise ValueError("top_n_nhom phải lớn hơn 0.")
+        dem = pd.concat([
+            data.nlargest(n, "likes")["task_group"].value_counts().rename("likes_count"),
+            data.nlargest(n, "downloads")["task_group"].value_counts().rename("downloads_count"),
+        ], axis=1).fillna(0).rename_axis("task_group").reset_index()
+        for cot in ["likes", "downloads"]:
+            dem[f"{cot}_share_pct"] = dem[f"{cot}_count"] / n * 100
+        return dem
 
     # ==================================================
     # E. CÂU HỎI 3
@@ -785,7 +794,12 @@ class VeBieuDoTacVu(LopCoSo):
                 "Chưa cung cấp bảng phân tích Câu 2."
             )
 
-        self.ve_tuong_quan(df)
+        # Pipeline chính sử dụng bảng đã phân tích, không chọn lại Top N.
+        # API độc lập chỉ tổng hợp mô tả trên DataFrame được cung cấp.
+        if bang_cau2 is None:
+            self.ve_co_cau_top(self._co_cau_top_tu_models(df))
+        else:
+            self.ve_co_cau_top(bang_cau2)
 
         if bang_cau3 is not None:
             self.ve_ma_tran_noi_bat(bang_cau3)
