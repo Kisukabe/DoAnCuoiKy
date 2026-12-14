@@ -10,7 +10,7 @@ def du_lieu():
     goc = Path(__file__).resolve().parent.parent
     ch = doc_cau_hinh(goc / "cau_hinh.yaml")
     p = ch.duong_dan["processed"]
-    models = pd.read_csv(p / "models_clean.csv", dtype={"id": "string", "in_likes_sample": "boolean", "in_downloads_sample": "boolean"})
+    models = pd.read_csv(p / "models_papers_linkage.csv", dtype={"id": "string", "in_likes_sample": "boolean", "in_downloads_sample": "boolean"})
     papers = pd.read_csv(p / "papers_clean.csv", dtype={"work_id": "string"})
     links = pd.read_csv(p / "paper_task_clean.csv", dtype={"work_id": "string"})
     return ch, models, papers, links
@@ -67,5 +67,41 @@ def test_cau3(ket_qua, du_lieu):
     assert r.task.ne("no_pipeline_tag").all()
 
 def test_bang_dau_ra(ket_qua):
-    assert len(ket_qua) == 15
+    assert len(ket_qua) == 17
     assert all(isinstance(b, pd.DataFrame) for b in ket_qua.values())
+
+
+@pytest.mark.parametrize("alpha,expected", [
+    (None, 0.05),
+    (0.10, 0.10),
+    (0, 0.05),
+    (1, 0.05),
+    (-0.1, 0.05),
+    (float("nan"), 0.05),
+])
+def test_chuan_hoa_alpha_mann_whitney(alpha, expected):
+    assert PhanTichTacVu.chuan_hoa_alpha_mann_whitney(alpha) == expected
+
+
+def test_kiem_dinh_mann_whitney_linked_unlinked():
+    models = pd.DataFrame({
+        "research_status": ["linked", "linked", "unlinked", "unlinked"],
+        "downloads": [10, 20, 30, 40],
+        "likes": [1, 2, 3, 4],
+        "downloads_per_month": [5, 10, 15, 20],
+    })
+    bang = PhanTichTacVu.kiem_dinh_lien_ket_nghien_cuu(models, alpha=0.10)
+
+    assert bang["metric"].tolist() == ["downloads", "likes", "downloads_per_month"]
+    assert bang["n_linked"].tolist() == [2, 2, 2]
+    assert bang["n_unlinked"].tolist() == [2, 2, 2]
+    assert bang["alpha"].eq(0.10).all()
+    assert bang["hypothesis"].eq("F_L = F_U").all()
+    assert bang["p_value"].notna().all()
+
+def test_cau4_lien_ket_nghien_cuu(ket_qua):
+    bang = ket_qua["cau4_thong_ke_lien_ket_nghien_cuu"]
+    assert bang["research_status"].tolist() == ["linked", "unlinked"]
+    assert bang["n_models"].sum() == 55736
+    assert bang["ti_trong_pct"].sum() == pytest.approx(100)
+    assert len(bang.columns) == 20

@@ -51,6 +51,81 @@ def test_thieu_cot(models, tmp_path):
     assert not list(tmp_path.glob("*.png"))
 
 
+def test_boxplot_downloads_theo_research_status(tmp_path):
+    linkage = pd.DataFrame({
+        "research_status": ["linked", "linked", "linked", "unlinked", "unlinked", "unlinked"],
+        "downloads": [100, 200, 900, 50, 100, 400],
+    })
+    bo_ve = VeBieuDoTacVu(thu_muc_ra=tmp_path, dpi=50)
+    bo_ve.ve_boxplot_downloads_theo_research_status(linkage)
+    path = tmp_path / "cau4_boxplot_downloads.png"
+    assert path.is_file()
+    assert path.stat().st_size > 0
+
+
+def test_boxplot_likes_theo_research_status(tmp_path):
+    linkage = pd.DataFrame({
+        "research_status": ["linked", "linked", "linked", "unlinked", "unlinked", "unlinked"],
+        "likes": [10, 20, 90, 5, 10, 40],
+    })
+    bo_ve = VeBieuDoTacVu(thu_muc_ra=tmp_path, dpi=50)
+    bo_ve.ve_boxplot_likes_theo_research_status(linkage)
+    path = tmp_path / "cau4_boxplot_likes.png"
+    assert path.is_file()
+    assert path.stat().st_size > 0
+
+
+def test_boxplot_chung_viet_cho_likes(tmp_path):
+    linkage = pd.DataFrame({
+        "research_status": ["linked", "linked", "unlinked", "unlinked"],
+        "likes": [10, 30, 5, 15],
+    })
+    bo_ve = VeBieuDoTacVu(thu_muc_ra=tmp_path, dpi=50)
+    bo_ve.ve_boxplot_theo_research_status(
+        linkage,
+        cot="likes",
+        ten_bieu_do="boxplot_likes_test.png",
+    )
+    assert (tmp_path / "boxplot_likes_test.png").is_file()
+
+
+def test_boxplot_dung_thong_ke_cau4(tmp_path):
+    linkage = pd.DataFrame({
+        "research_status": ["linked", "linked", "unlinked", "unlinked"],
+        "likes": [10, 30, 5, 15],
+    })
+    thong_ke = pd.DataFrame({
+        "research_status": ["linked", "unlinked"],
+        "likes_q1": [8.0, 4.0],
+        "likes_median": [20.0, 10.0],
+        "likes_q3": [25.0, 12.0],
+    })
+    bo_ve = VeBieuDoTacVu(thu_muc_ra=tmp_path, dpi=50)
+    bo_ve.ve_boxplot_theo_research_status(
+        linkage,
+        cot="likes",
+        ten_bieu_do="boxplot_likes_thong_ke.png",
+        bang_thong_ke=thong_ke,
+    )
+    assert (tmp_path / "boxplot_likes_thong_ke.png").is_file()
+
+
+def test_boxplot_downloads_per_month_theo_research_status(tmp_path):
+    linkage = pd.DataFrame({
+        "research_status": ["linked", "linked", "linked", "unlinked", "unlinked", "unlinked"],
+        "downloads_per_month": [10.5, 20.0, 90.0, 5.0, 10.0, 40.0],
+    })
+    bo_ve = VeBieuDoTacVu(thu_muc_ra=tmp_path, dpi=50)
+    bo_ve.ve_boxplot_theo_research_status(
+        linkage,
+        cot="downloads_per_month",
+        ten_bieu_do="cau4_boxplot_downloads_per_month.png",
+    )
+    path = tmp_path / "cau4_boxplot_downloads_per_month.png"
+    assert path.is_file()
+    assert path.stat().st_size > 0
+
+
 def test_chay_day_du(models, tmp_path):
     c1 = pd.DataFrame({"year": [2022, 2022, 2025, 2025],
         "task_group": models.task_group, "so_luong": [1]*4,
