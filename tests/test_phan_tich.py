@@ -104,4 +104,6 @@ def test_cau4_lien_ket_nghien_cuu(ket_qua):
     assert bang["research_status"].tolist() == ["linked", "unlinked"]
     assert bang["n_models"].sum() == 55736
     assert bang["ti_trong_pct"].sum() == pytest.approx(100)
-    assert len(bang.columns) == 20
+    assert "downloads_per_month_mean" in bang.columns
+    assert "age_months_mean" in bang.columns
+    assert len(bang.columns) == 22

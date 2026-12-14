@@ -421,10 +421,12 @@ class PhanTichTacVu(LopCoSo):
                 "likes_q3": likes_q3,
                 "likes_iqr": likes_q3 - likes_q1 if not likes.empty else float("nan"),
                 "likes_sd": float(likes.std()) if len(likes) > 1 else float("nan"),
+                "downloads_per_month_mean": float(downloads_per_month.mean()) if not downloads_per_month.empty else float("nan"),
                 "downloads_per_month_median": float(downloads_per_month.median()) if not downloads_per_month.empty else float("nan"),
                 "downloads_per_month_q1": dpm_q1,
                 "downloads_per_month_q3": dpm_q3,
                 "downloads_per_month_iqr": dpm_q3 - dpm_q1 if not downloads_per_month.empty else float("nan"),
+                "age_months_mean": float(age_months.mean()) if not age_months.empty else float("nan"),
                 "age_months_median": float(age_months.median()) if not age_months.empty else float("nan"),
             })
 
