@@ -50,10 +50,12 @@ def _doc_bang_sach(ch: CauHinh) -> dict[str, pd.DataFrame]:
     p = ch.duong_dan['processed']
     return {'models_clean': _doc_models(ch),
             'papers_clean': _doc_csv(p / 'papers_clean.csv', dtype={'work_id': 'string', 'id': 'string'}),
-            'paper_task_clean': _doc_csv(p / 'paper_task_clean.csv', dtype={'work_id': 'string', 'paper_id': 'string'})}
+            'paper_task_clean': _doc_csv(p / 'paper_task_clean.csv', dtype={'work_id': 'string', 'paper_id': 'string'}),
+            'models_papers_linkage': _doc_csv(p / 'models_papers_linkage.csv', dtype={'id': 'string'})}
 
 
-def _phan_tich(ch: CauHinh, logger: logging.Logger, sach: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+def _phan_tich(ch: CauHinh, logger: logging.Logger, sach: dict[str, pd.DataFrame],
+               alpha: float | None = None) -> dict[str, pd.DataFrame]:
     from src.tac_vu_hf.phan_tich import PhanTichTacVu
 
     # Khóa chuẩn hiện tại là work_id; hỗ trợ dữ liệu từ phiên bản cũ.
@@ -65,7 +67,8 @@ def _phan_tich(ch: CauHinh, logger: logging.Logger, sach: dict[str, pd.DataFrame
         links = links.rename(columns={'paper_id': 'work_id'})
     return PhanTichTacVu(ch, logger=logger).chay(
         models_clean=sach['models_clean'], papers_clean=papers, paper_task_clean=links,
-        thu_muc_ra=ch.duong_dan['bang'], luu_ket_qua=True)
+        models_linkage=sach.get('models_papers_linkage'),
+        thu_muc_ra=ch.duong_dan['bang'], luu_ket_qua=True, alpha=alpha)
 
 
 def _bieu_do(ch: CauHinh, logger: logging.Logger, models: pd.DataFrame,
@@ -134,6 +137,8 @@ def main() -> None:
     parser.add_argument('--giai-doan', choices=['nap', 'lam-sach', 'phan-tich', 'bieu-do', 'tat-ca'], default='tat-ca')
     parser.add_argument('--cau-hinh', default='cau_hinh.yaml', help='Đường dẫn YAML, tương đối với thư mục dự án.')
     parser.add_argument('--tu-dong-tai', action='store_true', help='Cho phép tải JSONL còn thiếu từ Hugging Face.')
+    parser.add_argument('--alpha', type=float, default=None,
+                        help='Mức ý nghĩa Mann-Whitney U (0 < alpha < 1); mặc định 0.05.')
     args = parser.parse_args()
     ch = doc_cau_hinh(ROOT_DIR / args.cau_hinh)
     logger = thiet_lap_logger(duong_dan=ch.duong_dan['nhat_ky'])
@@ -153,7 +158,7 @@ def main() -> None:
         sach = _doc_bang_sach(ch)
 
     if gd in ('phan-tich', 'tat-ca'):
-        bang = _phan_tich(ch, logger, sach)
+        bang = _phan_tich(ch, logger, sach, alpha=args.alpha)
         _in_bang('KẾT QUẢ PHÂN TÍCH', bang)
         _tom_tat(ch, sach['models_clean'], bang)
         if gd == 'phan-tich':

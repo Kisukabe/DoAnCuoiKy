@@ -416,6 +416,55 @@ class LamSachPapers(LopCoSo):
         return ket_qua
 
 
+def tao_models_papers_linkage(
+    models: pd.DataFrame,
+    papers: pd.DataFrame,
+) -> pd.DataFrame:
+    """Thêm trạng thái nghiên cứu và số paper trùng arxiv_ids cho mỗi model."""
+    if not isinstance(models, pd.DataFrame) or not isinstance(papers, pd.DataFrame):
+        raise DuLieuKhongHopLeError('Models và papers phải là DataFrame')
+    if 'arxiv_ids' not in models.columns or 'arxiv_ids' not in papers.columns:
+        raise ThieuCotError('Models hoặc papers thiếu cột arxiv_ids')
+
+    models_out = models.copy().reset_index(drop=True)
+    paper_key = 'work_id'
+    if paper_key not in papers.columns:
+        raise ThieuCotError('Papers thiếu cột work_id')
+
+    def chuan_arxiv(values: Any) -> list[str]:
+        return list(dict.fromkeys(
+            str(value).strip().lower()
+            for value in _list(values)
+            if str(value).strip()
+        ))
+
+    m = models_out[['arxiv_ids']].copy()
+    m['_model_row'] = range(len(m))
+    m['_arxiv_id'] = m.pop('arxiv_ids').map(chuan_arxiv)
+    m = m.explode('_arxiv_id').dropna(subset=['_arxiv_id'])
+    m = m.loc[m['_arxiv_id'].ne('')]
+
+    p = papers[[paper_key, 'arxiv_ids']].copy()
+    p['_paper_row'] = range(len(p))
+    p['_paper_key'] = p[paper_key].fillna('').astype(str)
+    p['_paper_key'] = p['_paper_key'].mask(p['_paper_key'].eq(''), p['_paper_row'].map(lambda x: f'row:{x}'))
+    p['_arxiv_id'] = p.pop('arxiv_ids').map(chuan_arxiv)
+    p = p.explode('_arxiv_id').dropna(subset=['_arxiv_id'])
+    p = p.loc[p['_arxiv_id'].ne(''), ['_paper_key', '_arxiv_id']]
+    p = p.drop_duplicates(['_paper_key', '_arxiv_id'])
+
+    so_paper = pd.Series(0, index=models_out.index, dtype='int64')
+    if not m.empty and not p.empty:
+        liens = m.merge(p, on='_arxiv_id', how='inner', validate='many_to_many')
+        if not liens.empty:
+            counts = liens.groupby('_model_row')['_paper_key'].nunique()
+            so_paper = so_paper.add(counts.reindex(models_out.index, fill_value=0), fill_value=0).astype('int64')
+
+    models_out['n_linked_papers'] = so_paper
+    models_out['research_status'] = np.where(models_out['n_linked_papers'].gt(0), 'linked', 'unlinked')
+    return models_out
+
+
 def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
     """API công khai: làm sạch models, không ghi tệp."""
     return LamSachModels().chay(df)
@@ -432,7 +481,7 @@ def xuat_ba_bang_sach(
     cau_hinh: CauHinh,
     logger: logging.Logger | None = None,
 ) -> dict[str, pd.DataFrame]:
-    """Làm sạch hai bảng thô và xuất đúng ba bảng CSV."""
+    """Làm sạch hai bảng thô và xuất ba bảng sạch cùng bảng linkage."""
     cleaner = LamSachModels(cau_hinh, logger=logger)
     models_clean = cleaner.chay(models_raw)
     papers_cleaner = LamSachPapers(cleaner)
@@ -446,7 +495,10 @@ def xuat_ba_bang_sach(
             papers_cleaner.merge_paper_task(
                 papers_clean,
                 models_clean
-            )
+            ),
+
+        "models_papers_linkage":
+            tao_models_papers_linkage(models_clean, papers_clean),
     }
     for cot in ("in_likes_sample", "in_downloads_sample"):
         if not models_clean[cot].fillna(False).any():

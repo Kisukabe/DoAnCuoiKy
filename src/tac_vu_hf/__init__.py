@@ -10,6 +10,7 @@ from .nap import nap_du_lieu
 from .lam_sach import (
     lam_sach,
     thong_ke_lam_sach,
+    tao_models_papers_linkage,
 )
 
 from .phan_tich import (
@@ -24,6 +25,7 @@ __all__ = [
     "nap_du_lieu",
     "lam_sach",
     "thong_ke_lam_sach",
+    "tao_models_papers_linkage",
     "tong_hop",
     "tra_loi_cau_hoi",
     "ve_bieu_do",

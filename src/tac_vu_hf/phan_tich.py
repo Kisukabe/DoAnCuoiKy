@@ -1,14 +1,19 @@
-"""Khung mô-đun phân tích EDA (Phần B — Câu 1, 2, 3) dành cho thành viên EDA."""
+"""Khung mô-đun phân tích EDA (Phần B — Câu 1, 2, 3, 4)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 import logging
-from .lop_co_so import thiet_lap_logger
+from .lop_co_so import (
+    DuLieuKhongHopLeError,
+    LopCoSo,
+    ThieuCotError,
+    thiet_lap_logger,
+)
 
 import numpy as np
 import pandas as pd
-from .lop_co_so import LopCoSo
+from scipy.stats import mannwhitneyu
 
 class PhanTichTacVu(LopCoSo):
     """Tổng hợp bảng số liệu trả lời Câu 1, Câu 2, Câu 3 và xuất ket_qua/bang/*.csv."""
@@ -354,6 +359,162 @@ class PhanTichTacVu(LopCoSo):
             cac_bang,
             ignore_index=True
         )
+
+    @staticmethod
+    def thong_ke_lien_ket_nghien_cuu(
+        models: pd.DataFrame,
+    ) -> pd.DataFrame:
+        """So sánh mô tả giữa model linked và unlinked theo research_status."""
+        if not isinstance(models, pd.DataFrame):
+            raise DuLieuKhongHopLeError("Models phải là DataFrame")
+        cac_cot = [
+            "research_status",
+            "downloads",
+            "likes",
+            "downloads_per_month",
+            "age_months",
+        ]
+        thieu = [cot for cot in cac_cot if cot not in models.columns]
+        if thieu:
+            raise ThieuCotError(
+                f"Models thiếu cột: {', '.join(thieu)}"
+            )
+
+        data = models.copy()
+        data["research_status"] = data["research_status"].astype("string")
+        tong_model = len(data)
+
+        def q1(series: pd.Series) -> float:
+            return float(series.quantile(0.25))
+
+        def q3(series: pd.Series) -> float:
+            return float(series.quantile(0.75))
+
+        rows: list[dict[str, Any]] = []
+        for status in ("linked", "unlinked"):
+            nhom = data.loc[data["research_status"].eq(status)]
+            downloads = nhom["downloads"].dropna()
+            likes = nhom["likes"].dropna()
+            downloads_per_month = nhom["downloads_per_month"].dropna()
+            age_months = nhom["age_months"].dropna()
+
+            download_q1 = q1(downloads) if not downloads.empty else float("nan")
+            download_q3 = q3(downloads) if not downloads.empty else float("nan")
+            likes_q1 = q1(likes) if not likes.empty else float("nan")
+            likes_q3 = q3(likes) if not likes.empty else float("nan")
+            dpm_q1 = q1(downloads_per_month) if not downloads_per_month.empty else float("nan")
+            dpm_q3 = q3(downloads_per_month) if not downloads_per_month.empty else float("nan")
+
+            rows.append({
+                "research_status": status,
+                "n_models": len(nhom),
+                "ti_trong_pct": (len(nhom) / tong_model * 100) if tong_model else 0.0,
+                "downloads_mean": float(downloads.mean()) if not downloads.empty else float("nan"),
+                "downloads_median": float(downloads.median()) if not downloads.empty else float("nan"),
+                "downloads_q1": download_q1,
+                "downloads_q3": download_q3,
+                "downloads_iqr": download_q3 - download_q1 if not downloads.empty else float("nan"),
+                "downloads_sd": float(downloads.std()) if len(downloads) > 1 else float("nan"),
+                "likes_mean": float(likes.mean()) if not likes.empty else float("nan"),
+                "likes_median": float(likes.median()) if not likes.empty else float("nan"),
+                "likes_q1": likes_q1,
+                "likes_q3": likes_q3,
+                "likes_iqr": likes_q3 - likes_q1 if not likes.empty else float("nan"),
+                "likes_sd": float(likes.std()) if len(likes) > 1 else float("nan"),
+                "downloads_per_month_mean": float(downloads_per_month.mean()) if not downloads_per_month.empty else float("nan"),
+                "downloads_per_month_median": float(downloads_per_month.median()) if not downloads_per_month.empty else float("nan"),
+                "downloads_per_month_q1": dpm_q1,
+                "downloads_per_month_q3": dpm_q3,
+                "downloads_per_month_iqr": dpm_q3 - dpm_q1 if not downloads_per_month.empty else float("nan"),
+                "age_months_mean": float(age_months.mean()) if not age_months.empty else float("nan"),
+                "age_months_median": float(age_months.median()) if not age_months.empty else float("nan"),
+            })
+
+        return pd.DataFrame(rows)
+
+    @staticmethod
+    def chuan_hoa_alpha_mann_whitney(alpha: object = None) -> float:
+        """Trả về alpha hợp lệ; dùng 0.05 cho giá trị thiếu hoặc không hợp lệ."""
+        try:
+            gia_tri = float(alpha)
+        except (TypeError, ValueError):
+            return 0.05
+
+        if not np.isfinite(gia_tri) or not 0 < gia_tri < 1:
+            return 0.05
+        return gia_tri
+
+    @classmethod
+    def kiem_dinh_mann_whitney(
+        cls,
+        models: pd.DataFrame,
+        metric: str,
+        alpha: object = None,
+    ) -> pd.DataFrame:
+        """Kiểm định Mann-Whitney U cho linked và unlinked trên một metric."""
+        if not isinstance(models, pd.DataFrame):
+            raise DuLieuKhongHopLeError("Models phải là DataFrame")
+
+        cac_cot = ["research_status", metric]
+        thieu = [cot for cot in cac_cot if cot not in models.columns]
+        if thieu:
+            raise ThieuCotError(
+                f"Models thiếu cột: {', '.join(thieu)}"
+            )
+
+        data = models.copy()
+        data["research_status"] = data["research_status"].astype("string").str.lower()
+
+        linked = pd.to_numeric(
+            data.loc[data["research_status"].eq("linked"), metric],
+            errors="coerce",
+        )
+        unlinked = pd.to_numeric(
+            data.loc[data["research_status"].eq("unlinked"), metric],
+            errors="coerce",
+        )
+        linked = linked[np.isfinite(linked)].dropna()
+        unlinked = unlinked[np.isfinite(unlinked)].dropna()
+
+        muc_alpha = cls.chuan_hoa_alpha_mann_whitney(alpha)
+        if linked.empty or unlinked.empty:
+            u_statistic = float("nan")
+            p_value = float("nan")
+        else:
+            ket_qua = mannwhitneyu(
+                linked,
+                unlinked,
+                alternative="two-sided",
+                method="auto",
+            )
+            u_statistic = float(ket_qua.statistic)
+            p_value = float(ket_qua.pvalue)
+
+        ket_qua_csv = pd.DataFrame([{
+            "metric": metric,
+            "hypothesis": "F_L = F_U",
+            "alternative": "two-sided",
+            "n_linked": int(len(linked)),
+            "n_unlinked": int(len(unlinked)),
+            "u_statistic": u_statistic,
+            "p_value": p_value,
+            "alpha": muc_alpha,
+            "reject_h0": bool(p_value < muc_alpha) if np.isfinite(p_value) else None,
+        }])
+        return ket_qua_csv
+
+    @classmethod
+    def kiem_dinh_lien_ket_nghien_cuu(
+        cls,
+        models: pd.DataFrame,
+        alpha: object = None,
+    ) -> pd.DataFrame:
+        """Chạy Mann-Whitney U cho downloads, likes và downloads_per_month."""
+        cac_bang = [
+            cls.kiem_dinh_mann_whitney(models, metric, alpha)
+            for metric in ("downloads", "likes", "downloads_per_month")
+        ]
+        return pd.concat(cac_bang, ignore_index=True)
 
     def _proxy_b1(
         self,
@@ -708,9 +869,11 @@ class PhanTichTacVu(LopCoSo):
         models_clean: pd.DataFrame,
         paper_task_clean: pd.DataFrame,
         papers_clean: pd.DataFrame,
+        models_linkage: pd.DataFrame | None = None,
         *,
         thu_muc_ra: str | Path | None = None,
         luu_ket_qua: bool = True,
+        alpha: object = None,
     ) -> dict[str, pd.DataFrame]:
         """Phân tích ba bảng sạch; không chạy lại bước nạp hay làm sạch."""
         self.ghi_buoc("Bắt đầu phân tích EDA — Phần B.")
@@ -994,6 +1157,23 @@ class PhanTichTacVu(LopCoSo):
         ket_qua[
             "cau3_xep_hang_va_do_ben"
         ] = bang_rank
+
+        # ==========================================
+        # CÂU 4: LIÊN KẾT NGHIÊN CỨU
+        # ==========================================
+
+        self.ghi_buoc("Phân tích Câu 4.")
+        ket_qua[
+            "cau4_thong_ke_lien_ket_nghien_cuu"
+        ] = self.thong_ke_lien_ket_nghien_cuu(
+            models_linkage if models_linkage is not None else df
+        )
+        ket_qua[
+            "cau4_kiem_dinh_mann_whitney"
+        ] = self.kiem_dinh_lien_ket_nghien_cuu(
+            models_linkage if models_linkage is not None else df,
+            alpha=alpha,
+        )
 
         # ==========================================
         # XUẤT KẾT QUẢ CSV

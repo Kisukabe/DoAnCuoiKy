@@ -633,6 +633,200 @@ class VeBieuDoTacVu(LopCoSo):
     # F. BIỂU ĐỒ BỔ TRỢ
     # ==================================================
 
+    def ve_boxplot_theo_research_status(
+        self,
+        df: pd.DataFrame,
+        cot: str,
+        ten_bieu_do: str,
+        bang_thong_ke: pd.DataFrame | None = None,
+    ) -> None:
+        """Vẽ boxplot cho một cột số theo linked/unlinked, kèm Q1/median/Q3."""
+        self.kiem_tra_bang(
+            df,
+            ["research_status", cot],
+        )
+
+        bang = df[
+            ["research_status", cot]
+        ].copy()
+        bang[cot] = pd.to_numeric(
+            bang[cot],
+            errors="coerce",
+        )
+        bang = bang.loc[
+            bang["research_status"].isin(["linked", "unlinked"])
+            & bang[cot].notna()
+            & bang[cot].ge(0)
+            & np.isfinite(bang[cot])
+        ].copy()
+        if bang.empty:
+            raise BangRongError(
+                f"Không có dữ liệu {cot} hợp lệ theo research_status."
+            )
+
+        if bang_thong_ke is None:
+            duong_dan_thong_ke = Path("ket_qua/bang/cau4_thong_ke_lien_ket_nghien_cuu.csv")
+            if hasattr(self, "cau_hinh") and getattr(self.cau_hinh, "duong_dan", None):
+                duong_dan_thong_ke = (
+                    self.cau_hinh.duong_dan.get("bang", Path("ket_qua/bang"))
+                    / "cau4_thong_ke_lien_ket_nghien_cuu.csv"
+                )
+            if duong_dan_thong_ke.is_file():
+                bang_thong_ke = pd.read_csv(
+                    duong_dan_thong_ke,
+                    encoding="utf-8-sig",
+                )
+
+        cot_thong_ke = {
+            "downloads": ("downloads_q1", "downloads_median", "downloads_q3"),
+            "likes": ("likes_q1", "likes_median", "likes_q3"),
+            "downloads_per_month": (
+                "downloads_per_month_q1",
+                "downloads_per_month_median",
+                "downloads_per_month_q3",
+            ),
+        }
+        if cot not in cot_thong_ke:
+            cot_thong_ke[cot] = (
+                f"{cot}_q1",
+                f"{cot}_median",
+                f"{cot}_q3",
+            )
+        q1_cot, median_cot, q3_cot = cot_thong_ke[cot]
+        thong_ke = {}
+        if bang_thong_ke is not None:
+            thong_ke_day_du = {
+                "research_status",
+                q1_cot,
+                median_cot,
+                q3_cot,
+            }.issubset(bang_thong_ke.columns)
+            if thong_ke_day_du:
+                thong_ke = (
+                    bang_thong_ke
+                    .set_index("research_status")
+                    [[q1_cot, median_cot, q3_cot]]
+                    .to_dict("index")
+                )
+
+        fig, ax = plt.subplots(figsize=(9, 7))
+        sns.boxplot(
+            data=bang,
+            x="research_status",
+            y=cot,
+            hue="research_status",
+            order=["linked", "unlinked"],
+            showfliers=False,
+            width=0.55,
+            palette={"linked": "#3975B7", "unlinked": "#D95C59"},
+            legend=False,
+            ax=ax,
+        )
+
+        nhan_cot = cot.replace("_", " ").title()
+        ax.set_title(
+            f"Boxplot {nhan_cot} theo Research Status",
+            fontsize=14,
+            pad=14,
+        )
+        ax.set_xlabel("Research Status")
+        ax.set_ylabel(nhan_cot)
+
+        whisker_tren = []
+        whisker_duoi = []
+        for status in ("linked", "unlinked"):
+            values = bang.loc[
+                bang["research_status"].eq(status),
+                cot,
+            ]
+            if values.empty:
+                continue
+            q1 = float(values.quantile(0.25))
+            q3 = float(values.quantile(0.75))
+            iqr = q3 - q1
+            upper_limit = q3 + 1.5 * iqr
+            lower_limit = q1 - 1.5 * iqr
+            values_inlier = values.loc[values.le(upper_limit)]
+            whisker_tren.append(
+                float(values_inlier.max()) if not values_inlier.empty else q3
+            )
+            values_lower = values.loc[values.ge(lower_limit)]
+            whisker_duoi.append(
+                float(values_lower.min()) if not values_lower.empty else q1
+            )
+
+        y_max = max(whisker_tren, default=1.0)
+        y_min = min(whisker_duoi, default=0.0)
+        y_range = y_max - y_min
+        ax.set_ylim(
+            y_min - y_range * 0.25,
+            y_max + y_range * 0.10,
+        )
+
+        for position, status in enumerate(["linked", "unlinked"]):
+            values = bang.loc[
+                bang["research_status"].eq(status),
+                cot,
+            ]
+            if status in thong_ke:
+                q1 = float(thong_ke[status][q1_cot])
+                median = float(thong_ke[status][median_cot])
+                q3 = float(thong_ke[status][q3_cot])
+            else:
+                q1 = float(values.quantile(0.25))
+                median = float(values.median())
+                q3 = float(values.quantile(0.75))
+
+            for label, value in (
+                ("Q1", q1),
+                ("Median", median),
+                ("Q3", q3),
+            ):
+                ax.text(
+                    position,
+                    value,
+                    f"{label}: {value:,.1f}",
+                    ha="center",
+                    va="bottom",
+                    fontsize=9,
+                    fontweight="bold",
+                    color="#1F2937",
+                    bbox={
+                        "boxstyle": "round,pad=0.18",
+                        "facecolor": "white",
+                        "edgecolor": "none",
+                        "alpha": 0.82,
+                    },
+                )
+
+        ax.ticklabel_format(axis="y", style="plain")
+        ax.get_yaxis().set_major_formatter(
+            plt.FuncFormatter(lambda value, _: f"{value:,.0f}")
+        )
+        self.luu_hinh(fig, ten_bieu_do)
+
+    def ve_boxplot_downloads_theo_research_status(
+        self,
+        df: pd.DataFrame,
+    ) -> None:
+        """Wrapper vẽ boxplot downloads."""
+        self.ve_boxplot_theo_research_status(
+            df,
+            cot="downloads",
+            ten_bieu_do="cau4_boxplot_downloads.png",
+        )
+
+    def ve_boxplot_likes_theo_research_status(
+        self,
+        df: pd.DataFrame,
+    ) -> None:
+        """Wrapper vẽ boxplot likes."""
+        self.ve_boxplot_theo_research_status(
+            df,
+            cot="likes",
+            ten_bieu_do="cau4_boxplot_likes.png",
+        )
+
     def ve_phan_bo_theo_tac_vu(
         self,
         df: pd.DataFrame,
@@ -812,6 +1006,14 @@ class VeBieuDoTacVu(LopCoSo):
             self.ve_phan_bo_theo_tac_vu(df)
         elif bang_cau3 is not None:
             raise ThieuCotError("Thiếu task để vẽ boxplot Câu 3.")
+        if "research_status" in df.columns:
+            self.ve_boxplot_downloads_theo_research_status(df)
+            self.ve_boxplot_likes_theo_research_status(df)
+            self.ve_boxplot_theo_research_status(
+                df,
+                cot="downloads_per_month",
+                ten_bieu_do="cau4_boxplot_downloads_per_month.png",
+            )
         if cac_bang is not None:
             self.ve_bang_bo_sung(cac_bang)
 
