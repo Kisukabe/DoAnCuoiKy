@@ -46,12 +46,16 @@ def _doc_models(ch: CauHinh) -> pd.DataFrame:
         'id': 'string', 'in_likes_sample': 'boolean', 'in_downloads_sample': 'boolean'})
 
 
+def _doc_models_linkage(ch: CauHinh) -> pd.DataFrame:
+    return _doc_csv(ch.duong_dan['processed'] / 'models_papers_linkage.csv', dtype={'id': 'string'})
+
+
 def _doc_bang_sach(ch: CauHinh) -> dict[str, pd.DataFrame]:
     p = ch.duong_dan['processed']
     return {'models_clean': _doc_models(ch),
             'papers_clean': _doc_csv(p / 'papers_clean.csv', dtype={'work_id': 'string', 'id': 'string'}),
             'paper_task_clean': _doc_csv(p / 'paper_task_clean.csv', dtype={'work_id': 'string', 'paper_id': 'string'}),
-            'models_papers_linkage': _doc_csv(p / 'models_papers_linkage.csv', dtype={'id': 'string'})}
+            'models_papers_linkage': _doc_models_linkage(ch)}
 
 
 def _phan_tich(ch: CauHinh, logger: logging.Logger, sach: dict[str, pd.DataFrame],
@@ -163,9 +167,9 @@ def main() -> None:
         _tom_tat(ch, sach['models_clean'], bang)
         if gd == 'phan-tich':
             return
-        models = sach['models_clean']
+        models = sach['models_papers_linkage']
     else:  # bieu-do: dùng kết quả đã xuất, không chạy lại phân tích.
-        models = _doc_models(ch)
+        models = _doc_models_linkage(ch)
         bang = None
 
     hinh = _bieu_do(ch, logger, models, bang)
