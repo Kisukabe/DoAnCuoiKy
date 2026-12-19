@@ -24,7 +24,8 @@ class CauHinh:
         return self.duong_dan["raw"] / ten_file
 
     def duong_dan_raw_papers(self) -> Path:
-        return self.duong_dan["raw"] / self.nguon["file_papers"]
+        ten_file = self.nguon.get("openalex_papers") or self.nguon["file_papers"]
+        return self.duong_dan["raw"] / ten_file
 
 
 def doc_cau_hinh(duong_dan_yaml: str | Path = "cau_hinh.yaml") -> CauHinh:
