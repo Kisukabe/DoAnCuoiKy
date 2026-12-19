@@ -61,3 +61,30 @@ def test_cau_hinh_duong_dan_raw_papers():
 
     assert duong_dan.name == ch.nguon["openalex_papers"]
     assert duong_dan.parent == ch.duong_dan["raw"]
+
+
+def test_giao_dien_cong_khai_dung_6_ham():
+    import src.tac_vu_hf as goi
+
+    assert goi.__all__ == [
+        "nap_du_lieu",
+        "lam_sach",
+        "thong_ke_lam_sach",
+        "tong_hop",
+        "tra_loi_cau_hoi",
+        "ve_bieu_do",
+    ]
+
+
+def test_chay_thieu_cau_hinh_thoat_ma_loi_gon(monkeypatch, capsys):
+    import sys
+    import chay
+
+    monkeypatch.setattr(sys, "argv", ["chay.py", "--cau-hinh", "khong_ton_tai.yaml"])
+    with pytest.raises(SystemExit) as exc:
+        chay.main()
+
+    assert exc.value.code == 1
+    captured = capsys.readouterr()
+    assert "khong_ton_tai.yaml" in captured.err
+    assert "Traceback" not in captured.err
