@@ -23,6 +23,6 @@
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python chay.py --buoc lam_sach
-pytest
+python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
+pytest -q
 ```
