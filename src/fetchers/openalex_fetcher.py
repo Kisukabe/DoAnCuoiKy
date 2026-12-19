@@ -1,7 +1,7 @@
 """
 OpenAlex API Fetcher (100% Free, No API Key Required).
 
-Đọc danh sách `arxiv:YYMM.NNNNN` từ `data/raw/hf_models_raw.jsonl`,
+Đọc danh sách `arxiv:YYMM.NNNNN` từ `data/raw/hf_models_likes_raw.jsonl`,
 quy đổi sang DOI chuẩn của arXiv (`10.48550/arXiv.<id>`) và truy vấn theo lô
 (batch 40 DOI/request) qua OpenAlex API để lấy số lượng trích dẫn (`cited_by_count`),
 ngày xuất bản, và quốc gia/viện nghiên cứu của tác giả.
@@ -125,7 +125,7 @@ def run_openalex_fetch(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Thu thập metadata trích dẫn ArXiv từ OpenAlex API")
-    parser.add_argument("--hf-input", type=str, default=str(RAW_DIR / "hf_models_raw.jsonl"))
+    parser.add_argument("--hf-input", type=str, default=str(RAW_DIR / "hf_models_likes_raw.jsonl"))
     parser.add_argument("--output", type=str, default=str(RAW_DIR / "openalex_papers_raw.jsonl"))
     parser.add_argument("--batch-size", type=int, default=40)
     parser.add_argument("--max-ids", type=int, default=0, help="Giới hạn số mã ArXiv (0 = lấy toàn bộ)")

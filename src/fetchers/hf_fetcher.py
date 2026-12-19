@@ -311,7 +311,12 @@ def main() -> None:
     parser.add_argument("--output", type=str, default="", help="Đường dẫn file .jsonl đầu ra")
     args = parser.parse_args()
 
-    default_name = "hf_models_poc.jsonl" if args.mode == "poc" else "hf_models_raw.jsonl"
+    if args.mode == "poc":
+        default_name = "hf_models_poc.jsonl"
+    elif args.sort == "downloads":
+        default_name = "hf_models_downloads_raw.jsonl"
+    else:
+        default_name = "hf_models_likes_raw.jsonl"
     output_path = Path(args.output) if args.output else (RAW_DIR / default_name)
     checkpoint_path = output_path.with_suffix(".checkpoint.json")
 

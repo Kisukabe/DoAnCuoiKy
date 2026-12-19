@@ -6,8 +6,8 @@
 *Cơ cấu các loại tác vụ AI trên Hugging Face thay đổi như thế nào trong giai đoạn 2022 – 2026, và những loại tác vụ nào có mức độ phổ biến, sử dụng nổi bật hơn trong cộng đồng?*
 
 ## Nguồn dữ liệu
-- **Dataset 1 (Models):** [`Kisukabe/hf-models-raw-2022-2026`](https://huggingface.co/datasets/Kisukabe/hf-models-raw-2022-2026) — gồm mẫu top 50.000 `likes`, mẫu mở rộng 15.000 `downloads`, và tập hợp nhất `hf_models_merged` (55.736 mô hình).
-- **Dataset 2 (Papers — bổ trợ):** [`Kisukabe/openalex-papers-raw-2022-2026`](https://huggingface.co/datasets/Kisukabe/openalex-papers-raw-2022-2026) — 6.114 bài báo khoa học từ OpenAlex.
+- **Dataset 1 (Models):** [`Kisukabe/hf-models-raw-2022-2026`](https://huggingface.co/datasets/Kisukabe/hf-models-raw-2022-2026) — gồm mẫu top 50.000 `likes` (`hf_models_likes_raw.jsonl`) và mẫu mở rộng 15.000 `downloads` (`hf_models_downloads_raw.jsonl`), hợp nhất sau làm sạch còn 55.736 mô hình.
+- **Dataset 2 (Papers — bổ trợ):** [`Kisukabe/openalex-papers-raw-2022-2026`](https://huggingface.co/datasets/Kisukabe/openalex-papers-raw-2022-2026) — gồm 6.114 bài báo từ OpenAlex (`openalex_papers_raw.jsonl`) và 18.886 bài báo từ Hugging Face Daily Papers (`hf_daily_papers_raw.jsonl`).
 
 ## Cấu trúc thư mục
 - `cau_hinh.yaml`: Cấu hình tập trung toàn bộ đường dẫn và tham số.
