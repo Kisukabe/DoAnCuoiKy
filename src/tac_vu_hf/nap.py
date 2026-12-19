@@ -228,19 +228,19 @@ class NapDuLieu(LopCoSo):
         ket_qua = {"models_raw": models_raw}
         
         if nap_papers:
+            file_papers = nguon["file_papers"]
             ket_qua["papers_raw"] = self.concat_df({
                 "openalex": self.nap_df(
-                ten_tep=nguon["openalex_papers"],
-                repo_id=nguon["repo_papers"],
+                    ten_tep=file_papers["openalex"],
+                    repo_id=nguon["repo_papers"],
                     tu_dong_tai=tu_dong_tai,
                 ),
                 "huggingface": self.nap_df(
-                ten_tep=nguon["file_models"]["hf_papers"],
-                repo_id=nguon["repo_models"]
-                ,
-            tu_dong_tai=tu_dong_tai,
-        ),
-        })
+                    ten_tep=file_papers["huggingface"],
+                    repo_id=nguon["repo_papers"],
+                    tu_dong_tai=tu_dong_tai,
+                ),
+            })
         self.ghi_buoc(
             ten_buoc="Hoàn tất nạp dữ liệu",
             chi_tiet=", ".join(ket_qua.keys()),

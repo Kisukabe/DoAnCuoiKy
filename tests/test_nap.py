@@ -57,10 +57,15 @@ def test_lop_co_so_khoi_tao_khong_truyen_logger(tmp_path):
 
 def test_cau_hinh_duong_dan_raw_papers():
     ch = doc_cau_hinh(ROOT_DIR / "cau_hinh.yaml")
-    duong_dan = ch.duong_dan_raw_papers()
+    oa_path = ch.duong_dan_raw_papers("openalex")
+    hf_path = ch.duong_dan_raw_papers("huggingface")
 
-    assert duong_dan.name == ch.nguon["openalex_papers"]
-    assert duong_dan.parent == ch.duong_dan["raw"]
+    assert oa_path.name == ch.nguon["file_papers"]["openalex"]
+    assert hf_path.name == ch.nguon["file_papers"]["huggingface"]
+    assert oa_path.parent == ch.duong_dan["raw"]
+    assert hf_path.parent == ch.duong_dan["raw"]
+    assert ch.duong_dan_raw_model("likes").name == "hf_models_likes_raw.jsonl"
+    assert ch.duong_dan_raw_model("downloads").name == "hf_models_downloads_raw.jsonl"
 
 
 def test_giao_dien_cong_khai_dung_6_ham():

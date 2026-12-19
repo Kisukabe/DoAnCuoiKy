@@ -23,8 +23,14 @@ class CauHinh:
         ten_file = self.nguon["file_models"][khoa]
         return self.duong_dan["raw"] / ten_file
 
-    def duong_dan_raw_papers(self) -> Path:
-        ten_file = self.nguon.get("openalex_papers") or self.nguon["file_papers"]
+    def duong_dan_raw_papers(self, khoa: str = "openalex") -> Path:
+        file_papers = self.nguon.get("file_papers")
+        if isinstance(file_papers, dict):
+            ten_file = file_papers[khoa]
+        elif isinstance(file_papers, str):
+            ten_file = file_papers
+        else:
+            ten_file = self.nguon["openalex_papers"]
         return self.duong_dan["raw"] / ten_file
 
 
