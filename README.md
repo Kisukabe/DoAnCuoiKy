@@ -20,29 +20,49 @@
 
 ## Cach chay
 
-### 1. Cài đặt môi trường ảo và thư viện phụ thuộc
+### 1. Tải mã nguồn về máy
 
+**Cách 1 — Clone bằng Git (khuyến nghị):**
+
+```bash
+git clone https://github.com/Kisukabe/DoAnCuoiKy.git
+cd DoAnCuoiKy
+```
+
+**Cách 2 — Tải tệp nén ZIP trực tiếp:**
+1. Mở trang kho mã [`https://github.com/Kisukabe/DoAnCuoiKy`](https://github.com/Kisukabe/DoAnCuoiKy), chọn **Code → Download ZIP**.
+2. Giải nén tệp vừa tải và mở terminal ngay trong thư mục `DoAnCuoiKy`.
+
+> *Ghi chú:* Tài liệu [tai_lieu/HUONG_DAN_GIT_VA_GITHUB.md](tai_lieu/HUONG_DAN_GIT_VA_GITHUB.md) được soạn riêng cho thành viên trong nhóm mới làm quen với Git/GitHub tham khảo và học thao tác cơ bản.
+
+### 2. Tạo môi trường ảo và cài đặt thư viện
+
+**macOS / Linux:**
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Chuẩn bị dữ liệu thô (`data/raw/`)
+**Windows (PowerShell):**
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
 
-Tải thủ công 4 tệp JSONL từ 2 repo Hugging Face ở mục **Nguon du lieu** đặt vào `data/raw/`, hoặc chạy một lần với cờ `--tu-dong-tai` để chương trình tự tải và lưu đệm cục bộ:
+### 3. Tải dữ liệu thô vào `data/raw/`
 
+**Cách 1 — Tải tự động bằng một lệnh (khuyến nghị):**
 ```bash
 python chay.py --giai-doan nap --tu-dong-tai --cau-hinh cau_hinh.yaml
 ```
 
-4 tệp cần có trong `data/raw/`:
-- `hf_models_likes_raw.jsonl`
-- `hf_models_downloads_raw.jsonl`
-- `openalex_papers_raw.jsonl`
-- `hf_daily_papers_raw.jsonl`
+**Cách 2 — Tải thủ công từ Hugging Face:** tải 4 tệp JSONL dưới đây đặt vào thư mục `data/raw/`:
+- Từ [`Kisukabe/hf-models-raw-2022-2026`](https://huggingface.co/datasets/Kisukabe/hf-models-raw-2022-2026): `hf_models_likes_raw.jsonl`, `hf_models_downloads_raw.jsonl`
+- Từ [`Kisukabe/openalex-papers-raw-2022-2026`](https://huggingface.co/datasets/Kisukabe/openalex-papers-raw-2022-2026): `openalex_papers_raw.jsonl`, `hf_daily_papers_raw.jsonl`
 
-### 3. Chạy toàn bộ pipeline (hoạt động hoàn toàn offline sau bước 2)
+### 4. Chạy toàn bộ pipeline (chạy offline sau bước 3)
 
 ```bash
 python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
@@ -57,7 +77,7 @@ python chay.py --giai-doan phan-tich
 python chay.py --giai-doan bieu-do
 ```
 
-### 4. Chạy kiểm thử tự động (không cần mạng và không cần tệp trong `data/`)
+### 5. Chạy kiểm thử tự động (không cần mạng và không cần tệp trong `data/`)
 
 ```bash
 pytest -q
@@ -109,7 +129,7 @@ DoAnCuoiKy/
     ├── tu_dien_du_lieu.md           # Từ điển dữ liệu chi tiết từng cột
     ├── YEU_CAU_EDA.md               # Đặc tả yêu cầu phân tích EDA
     ├── QUY_TRINH_PHOI_HOP_NHOM.md   # Quy trình phối hợp nhóm
-    └── HUONG_DAN_GIT_VA_GITHUB.md   # Hướng dẫn Git/GitHub cho nhóm
+    └── HUONG_DAN_GIT_VA_GITHUB.md   # Tài liệu tự học Git/GitHub cho thành viên mới trong nhóm
 ```
 
 ## Danh sach lop
