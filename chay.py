@@ -5,13 +5,14 @@ import argparse
 import json
 import logging
 import math
+import sys
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
 from src.tac_vu_hf.cau_hinh import CauHinh, doc_cau_hinh
-from src.tac_vu_hf.lop_co_so import thiet_lap_logger
+from src.tac_vu_hf.lop_co_so import LoiDuLieuError, thiet_lap_logger
 
 ROOT_DIR = Path(__file__).resolve().parent
 
@@ -144,38 +145,55 @@ def main() -> None:
     parser.add_argument('--alpha', type=float, default=None,
                         help='Mức ý nghĩa Mann-Whitney U (0 < alpha < 1); mặc định 0.05.')
     args = parser.parse_args()
-    ch = doc_cau_hinh(ROOT_DIR / args.cau_hinh)
-    logger = thiet_lap_logger(duong_dan=ch.duong_dan['nhat_ky'])
     gd = args.giai_doan
-    logger.info('Bắt đầu giai đoạn %s', gd)
+    logger: logging.Logger | None = None
+    try:
+        tep_cau_hinh = Path(args.cau_hinh)
+        if not tep_cau_hinh.is_absolute():
+            tep_cau_hinh = ROOT_DIR / tep_cau_hinh
+        ch = doc_cau_hinh(tep_cau_hinh)
+        logger = thiet_lap_logger(duong_dan=ch.duong_dan['nhat_ky'])
+        logger.info('Bắt đầu giai đoạn %s', gd)
 
-    if gd in ('nap', 'lam-sach', 'tat-ca'):
-        raw = _nap(ch, logger, args.tu_dong_tai)
-        _in_bang('DỮ LIỆU THÔ', raw)
-        if gd == 'nap':
-            return
-        sach = _lam_sach(ch, logger, raw)
-        _in_bang('DỮ LIỆU SẠCH', sach)
-        if gd == 'lam-sach':
-            return
-    elif gd == 'phan-tich':
-        sach = _doc_bang_sach(ch)
+        if gd in ('nap', 'lam-sach', 'tat-ca'):
+            raw = _nap(ch, logger, args.tu_dong_tai)
+            _in_bang('DỮ LIỆU THÔ', raw)
+            if gd == 'nap':
+                print(f'[xong] {gd}')
+                logger.info('Hoàn thành giai đoạn %s', gd)
+                return
+            sach = _lam_sach(ch, logger, raw)
+            _in_bang('DỮ LIỆU SẠCH', sach)
+            if gd == 'lam-sach':
+                print(f'[xong] {gd}')
+                logger.info('Hoàn thành giai đoạn %s', gd)
+                return
+        elif gd == 'phan-tich':
+            sach = _doc_bang_sach(ch)
 
-    if gd in ('phan-tich', 'tat-ca'):
-        bang = _phan_tich(ch, logger, sach, alpha=args.alpha)
-        _in_bang('KẾT QUẢ PHÂN TÍCH', bang)
-        _tom_tat(ch, sach['models_clean'], bang)
-        if gd == 'phan-tich':
-            return
-        models = sach['models_papers_linkage']
-    else:  # bieu-do: dùng kết quả đã xuất, không chạy lại phân tích.
-        models = _doc_models_linkage(ch)
-        bang = None
+        if gd in ('phan-tich', 'tat-ca'):
+            bang = _phan_tich(ch, logger, sach, alpha=args.alpha)
+            _in_bang('KẾT QUẢ PHÂN TÍCH', bang)
+            _tom_tat(ch, sach['models_clean'], bang)
+            if gd == 'phan-tich':
+                print(f'[xong] {gd}')
+                logger.info('Hoàn thành giai đoạn %s', gd)
+                return
+            models = sach['models_papers_linkage']
+        else:  # bieu-do: dùng kết quả đã xuất, không chạy lại phân tích.
+            models = _doc_models_linkage(ch)
+            bang = None
 
-    hinh = _bieu_do(ch, logger, models, bang)
-    _tom_tat(ch, models, None, hinh)
-    print(f'\nĐã xuất {len(hinh)} biểu đồ vào {ch.duong_dan["hinh"]}')
-    logger.info('Hoàn thành giai đoạn %s', gd)
+        hinh = _bieu_do(ch, logger, models, bang)
+        _tom_tat(ch, models, None, hinh)
+        print(f'\nĐã xuất {len(hinh)} biểu đồ vào {ch.duong_dan["hinh"]}')
+        print(f'[xong] {gd}')
+        logger.info('Hoàn thành giai đoạn %s', gd)
+    except (LoiDuLieuError, FileNotFoundError, ValueError, OSError) as exc:
+        if logger is not None:
+            logger.error('Lỗi ở giai đoạn %s: %s', gd, exc)
+        print(f'[loi] {exc}', file=sys.stderr)
+        raise SystemExit(1) from None
 
 
 if __name__ == '__main__':

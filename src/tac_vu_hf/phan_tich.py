@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 import logging
 from .lop_co_so import (
+    BangRongError,
     DuLieuKhongHopLeError,
     LopCoSo,
     ThieuCotError,
@@ -1196,8 +1198,30 @@ def tong_hop(
     df: pd.DataFrame,
     theo: list[str]
 ) -> pd.DataFrame:
-    """Tổng hợp thống kê lượt tải theo các cột."""
+    """Tổng hợp thống kê lượt tải theo các cột.
 
+    Tham so:
+        df: Bảng dữ liệu mô hình đã làm sạch.
+        theo: Danh sách tên cột dùng để nhóm.
+
+    Tra ve:
+        Bảng tổng hợp thống kê mô tả theo từng nhóm.
+
+    Ngoai le:
+        DuLieuKhongHopLeError: Khi df không phải DataFrame hoặc danh sách cột nhóm rỗng.
+        BangRongError: Khi bảng dữ liệu không có dòng.
+        ThieuCotError: Khi thiếu cột trong `theo` hoặc thiếu `downloads`/`likes`.
+    """
+    if not isinstance(df, pd.DataFrame):
+        raise DuLieuKhongHopLeError("Đầu vào phải là DataFrame.")
+    if df.empty:
+        raise BangRongError("Bảng dữ liệu đầu vào rỗng.")
+    if not theo:
+        raise DuLieuKhongHopLeError("Danh sách cột nhóm `theo` không được rỗng.")
+    cot_bat_buoc = [*theo, "downloads", "likes"]
+    thieu = [cot for cot in cot_bat_buoc if cot not in df.columns]
+    if thieu:
+        raise ThieuCotError(f"Thiếu cột bắt buộc: {sorted(set(thieu))}")
 
     return (
         df.groupby(theo)
@@ -1216,14 +1240,36 @@ def tong_hop(
 def tra_loi_cau_hoi(
     df: pd.DataFrame
 ) -> dict[str, object]:
-    """Trả về số liệu tóm tắt cho ba câu hỏi."""
+    """Trả về số liệu tóm tắt cho ba câu hỏi.
 
+    Tham so:
+        df: Bảng dữ liệu mô hình đã làm sạch.
+
+    Tra ve:
+        Từ điển số liệu tóm tắt cho Câu 1, Câu 2 và Câu 3.
+
+    Ngoai le:
+        DuLieuKhongHopLeError: Khi df không phải DataFrame.
+        BangRongError: Khi bảng dữ liệu không có dòng.
+        ThieuCotError: Khi thiếu cột bắt buộc để tính toán.
+    """
+    if not isinstance(df, pd.DataFrame):
+        raise DuLieuKhongHopLeError("Đầu vào phải là DataFrame.")
+    if df.empty:
+        raise BangRongError("Bảng dữ liệu đầu vào rỗng.")
+    cot_bat_buoc = ["task_group", "year", "task", "downloads", "likes"]
+    thieu = [cot for cot in cot_bat_buoc if cot not in df.columns]
+    if thieu:
+        raise ThieuCotError(f"Thiếu cột bắt buộc: {sorted(thieu)}")
 
     co_cau = pd.crosstab(
         df["task_group"],
         df["year"],
         normalize="columns"
     ) * 100
+
+    if co_cau.empty:
+        raise BangRongError("Không có dữ liệu hợp lệ theo task_group và year.")
 
     bien_dong = (
         co_cau.iloc[:, -1]

@@ -13,10 +13,11 @@ nguon:
   repo_models: Kisukabe/hf-models-raw-2022-2026
   repo_papers: Kisukabe/openalex-papers-raw-2022-2026
   file_models:
-    likes: hf_models_raw.jsonl
-    downloads: hf_models_downloads_ext.jsonl
-    hf_papers: hf_daily_papers_raw.jsonl
-  openalex_papers: openalex_papers_raw.jsonl
+    likes: hf_models_likes_raw.jsonl
+    downloads: hf_models_downloads_raw.jsonl
+  file_papers:
+    openalex: openalex_papers_raw.jsonl
+    huggingface: hf_daily_papers_raw.jsonl
 
 tham_so:
   ngay_bat_dau: "2022-01-01"

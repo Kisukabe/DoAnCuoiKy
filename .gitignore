@@ -28,5 +28,6 @@ ket_qua/bang/*
 LT/
 tai_lieu/TIEN_DO_TU_CODE_CLEAN_DATA.md
 
-# OS
+# OS & IDE
 .DS_Store
+.vscode/

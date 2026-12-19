@@ -136,16 +136,17 @@ class LopCoSo(ABC):
 
         self.cau_hinh = cau_hinh
 
+        duong_dan_log = (
+            cau_hinh.duong_dan.get("nhat_ky")
+            if hasattr(cau_hinh, "duong_dan")
+            and isinstance(cau_hinh.duong_dan, dict)
+            else None
+        )
+
         self.logger = (
             logger
             if logger is not None
-            else thiet_lap_logger(
-                duong_dan=(
-                    cau_hinh.duong_dan.get["nhat_ky"]
-                    if cau_hinh is not None
-                    else None
-                )
-            )
+            else thiet_lap_logger(duong_dan=duong_dan_log)
         )
 
         # Lưu lịch sử các bước xử lý.

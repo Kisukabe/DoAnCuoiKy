@@ -23,6 +23,8 @@ from .lop_co_so import (
 )
 
 from .cau_hinh import CauHinh, doc_cau_hinh
+
+DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "cau_hinh.yaml"
 ARXIV = re.compile(r'(?:arxiv:|arxiv\.org/(?:abs|pdf)/)?(?<![\w.])((?:\d{4}\.\d{4,5}|[a-z][a-z.\-]+/\d{7}))(?:v\d+)?(?![\w.])', re.I)
 
 
@@ -66,7 +68,7 @@ class LamSachModels(LopCoSo):
 
     def __init__(
         self, cau_hinh: CauHinh | dict[str, Any] | None = None,
-        duong_dan: str | Path = 'cau_hinh.yaml',
+        duong_dan: str | Path = DEFAULT_CONFIG_PATH,
         logger: logging.Logger | None = None,
     ) -> None:
         """Nhận cấu hình tập trung hoặc mapping dùng cho kiểm thử."""
