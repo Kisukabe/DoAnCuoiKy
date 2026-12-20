@@ -2,11 +2,11 @@
 
 Đồ án cuối kỳ môn **MTH10605 — Python cho Khoa học Dữ liệu**.
 
-## Cau hoi phan tich
+## Câu hỏi phân tích
 
 *Cơ cấu các loại tác vụ AI trên Hugging Face thay đổi như thế nào trong giai đoạn 2022 – 10/2026, cơ cấu giữa nhóm mô hình được tải nhiều (`downloads`) và nhóm được yêu thích (`likes`) khác nhau ra sao, những tác vụ nào có mức độ sử dụng nổi bật, và các mô hình có liên kết bài báo khoa học có mức độ phổ biến cao hơn nhóm không liên kết hay không?*
 
-## Nguon du lieu
+## Nguồn dữ liệu
 
 - **Dataset 1 (Models — Hugging Face Hub):** [`Kisukabe/hf-models-raw-2022-2026`](https://huggingface.co/datasets/Kisukabe/hf-models-raw-2022-2026) *(CC-BY-4.0)*
   - `hf_models_likes_raw.jsonl`: **50.000** mô hình đứng đầu theo lượt yêu thích (`likes`).
@@ -18,7 +18,7 @@
   - Tổng hợp thô `25.000` bản ghi → sau chuẩn hóa, khử trùng theo `work_id` (`arxiv:` → `doi:` → `openalex:`) và lọc phạm vi thời gian còn **22.609** bài báo duy nhất.
 - **Bảng tra cứu ngoài:** `data/external/task_mapping.csv` — ánh xạ `57` tác vụ chuẩn + `no_pipeline_tag` vào `7` nhóm tác vụ (`NLP`, `Computer Vision`, `Generative Visual`, `Audio / Speech`, `Multimodal`, `Other`, `Unknown`).
 
-## Cach chay
+## Cách chạy
 
 ### 1. Tải mã nguồn về máy
 
@@ -83,7 +83,7 @@ python chay.py --giai-doan bieu-do
 pytest -q
 ```
 
-## Cau truc thu muc
+## Cấu trúc thư mục
 
 ```text
 DoAnCuoiKy/
@@ -132,7 +132,7 @@ DoAnCuoiKy/
     └── HUONG_DAN_GIT_VA_GITHUB.md   # Tài liệu tự học Git/GitHub cho thành viên mới trong nhóm
 ```
 
-## Danh sach lop
+## Danh sách lớp
 
 | Tên lớp | Tệp chứa | Trách nhiệm |
 | :--- | :--- | :--- |
@@ -149,7 +149,7 @@ DoAnCuoiKy/
 | `PhanTichTacVu` | `src/tac_vu_hf/phan_tich.py` | Tổng hợp thống kê mô tả, cơ cấu thời gian, độ nhạy, xếp hạng độ bền và liên kết nghiên cứu (17 bảng CSV). |
 | `VeBieuDoTacVu` | `src/tac_vu_hf/bieu_do.py` | Trực quan hóa kết quả phân tích và xuất 23 biểu đồ PNG (≥ 150 dpi) vào `ket_qua/hinh/`. |
 
-## Quyet dinh lam sach du lieu
+## Quyết định làm sạch dữ liệu
 
 Số liệu đối chiếu trực tiếp từ `thong_ke_lam_sach(models_raw, models_clean)` trên `65.000` bản ghi models thô → `55.736` bản ghi sạch (và `25.000` bản ghi papers thô → `22.609` bài báo sạch):
 
@@ -161,7 +161,7 @@ Số liệu đối chiếu trực tiếp từ `thong_ke_lam_sach(models_raw, mod
 | **Kiểu dữ liệu và phạm vi thời gian (`kieu_sai = 0` trên tập models gốc)** | Ép `created` về UTC ISO-8601, các bộ đếm về `Int64`, cờ về `boolean`; lọc giữ mô hình công khai, không âm trong khoảng `2022-01-01` → `2026-10-31`. | Tránh lỗi tính toán số học/thời gian và đảm bảo cùng khung thời gian quan sát; loại `age_months < 1` khi tính `downloads_per_month` (`NaN`) để tránh thổi phồng tốc độ tải của mô hình mới đăng. |
 | **Hai nguồn bài báo khác schema & trùng mã arXiv** | Chiếu schema OpenAlex và HF Daily Papers về cùng cấu trúc, khử trùng theo thứ tự khóa `arxiv:` → `doi:` → `openalex:`, lấy `max(cited_by_count)` từ OpenAlex và khử trùng liên kết theo cặp `(work_id, task)`. | Hợp nhất chính xác `25.000` bản ghi thành `22.609` bài báo duy nhất (`1.648` bài trùng giữa hai nguồn) mà không cộng dồn sai lượt trích dẫn. |
 
-## Ket qua chinh
+## Kết quả chính
 
 Các con số dưới đây trùng khớp hoàn toàn với [ket_qua/tom_tat.json](ket_qua/tom_tat.json) và 17 bảng trong `ket_qua/bang/`:
 
@@ -172,13 +172,13 @@ Các con số dưới đây trùng khớp hoàn toàn với [ket_qua/tom_tat.jso
   - Tương quan hạng Spearman giữa `downloads` và `likes` trên toàn mẫu: **`0,0703`** (`0.070304`), cho thấy mức độ yêu thích và mức độ tải thực tế phân hóa rõ.
   - Theo nhóm tác vụ: `Computer Vision` nghiêng mạnh về lượt tải (`+4,79 pp`), trong khi `Generative Visual` nghiêng rõ về lượt thích (`-7,03 pp`).
 - **Câu 3 — Tác vụ sử dụng nổi bật (lọc `n >= 30`):**
-  - Tác vụ có trung vị lượt tải 30 ngày cao nhất là **`time-series-forecasting`** (`median_downloads = 19.353`), đồng thời đứng **hạng 1** tổng hợp (`quadrant = Noi bat`, giữ nguyên hạng 1 sau khi loại top 1% outlier).
+  - Tác vụ có trung vị lượt tải 30 ngày cao nhất là **`time-series-forecasting`** (`median_downloads = 19.353`), đồng thời đứng **hạng 1** tổng hợp (góc phần tư **Nổi bật** — `quadrant = Noi bat`, giữ nguyên hạng 1 sau khi loại top 1% outlier).
   - Các tác vụ đứng đầu tiếp theo theo xếp hạng tổng hợp: `token-classification` (hạng 2), `zero-shot-image-classification` (hạng 3), `text-ranking` (hạng 4), `image-classification` (hạng 5).
 - **Câu 4 — Liên kết nghiên cứu (`linked` vs `unlinked`):**
   - Nhóm mô hình có liên kết bài báo (`linked`, `n = 12.401`, chiếm `22,25%`) có trung vị lượt tải 30 ngày (`497` vs `281`), lượt thích (`17` vs `12`) và tốc độ tải/tháng (`1.155,6` vs `718,9`) đều cao hơn rõ rệt so với nhóm chưa liên kết (`unlinked`, `n = 43.335`, `77,75%`).
   - Kiểm định Mann-Whitney U hai phía (`alpha = 0,05`) bác bỏ $H_0$ trên cả 3 chỉ số (`p < 1e-66`).
 
-## Moi truong
+## Môi trường
 
 - **Hệ điều hành đã chạy thử:** macOS `27.0.1` (Apple Silicon)
 - **Phiên bản Python:** `Python 3.13.13`
