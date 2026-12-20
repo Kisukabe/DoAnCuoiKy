@@ -20,64 +20,88 @@
 
 ## Cách chạy
 
-### 1. Tải mã nguồn về máy
-
-**Cách 1 — Clone bằng Git (khuyến nghị):**
-
-```bash
-git clone https://github.com/Kisukabe/DoAnCuoiKy.git
-cd DoAnCuoiKy
-```
-
-**Cách 2 — Tải tệp nén ZIP trực tiếp:**
-1. Mở trang kho mã [`https://github.com/Kisukabe/DoAnCuoiKy`](https://github.com/Kisukabe/DoAnCuoiKy), chọn **Code → Download ZIP**.
-2. Giải nén tệp vừa tải và mở terminal ngay trong thư mục `DoAnCuoiKy`.
-
-> *Ghi chú:* Tài liệu [tai_lieu/HUONG_DAN_GIT_VA_GITHUB.md](tai_lieu/HUONG_DAN_GIT_VA_GITHUB.md) được soạn riêng cho thành viên trong nhóm mới làm quen với Git/GitHub tham khảo và học thao tác cơ bản.
-
-### 2. Tạo môi trường ảo và cài đặt thư viện
+### Chạy nhanh trọn gói (sao chép — dán chạy từ đầu đến cuối)
 
 **macOS / Linux:**
 ```bash
+git clone https://github.com/Kisukabe/DoAnCuoiKy.git
+cd DoAnCuoiKy
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+python chay.py --giai-doan nap --tu-dong-tai --cau-hinh cau_hinh.yaml
+python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
+pytest -q
 ```
 
 **Windows (PowerShell):**
 ```powershell
+git clone https://github.com/Kisukabe/DoAnCuoiKy.git
+cd DoAnCuoiKy
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+python chay.py --giai-doan nap --tu-dong-tai --cau-hinh cau_hinh.yaml
+python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
+pytest -q
 ```
 
-### 3. Tải dữ liệu thô vào `data/raw/`
+### Hướng dẫn chi tiết từng bước
 
-**Cách 1 — Tải tự động bằng một lệnh (khuyến nghị):**
+#### 1. Tải mã nguồn về máy
+- **Clone bằng Git:** `git clone https://github.com/Kisukabe/DoAnCuoiKy.git && cd DoAnCuoiKy`
+- **Tải ZIP trực tiếp:** mở [`https://github.com/Kisukabe/DoAnCuoiKy`](https://github.com/Kisukabe/DoAnCuoiKy), chọn **Code → Download ZIP**, giải nén rồi mở terminal tại thư mục `DoAnCuoiKy`.
+
+#### 2. Tải / clone dữ liệu thô vào `data/raw/`
+
+Do tổng dung lượng 4 tệp thô là **275,86 MiB (`289.259.639` bytes > 200 MB)** và tệp `hf_daily_papers_raw.jsonl` nặng **115,98 MiB** (vượt giới hạn cứng 100 MB/tệp của GitHub), toàn bộ dữ liệu thô được lưu công khai trên Hugging Face Datasets kèm thông số đối chiếu toàn vẹn bên dưới:
+
+| Tên tệp trong `data/raw/` | Nguồn Hugging Face | Kích thước | SHA-256 | Đường dẫn tải trực tiếp |
+| :--- | :--- | ---: | :--- | :--- |
+| `hf_models_likes_raw.jsonl` | `Kisukabe/hf-models-raw-2022-2026` | `80,18 MiB` (`84.075.234` B) | `3d6bc7d880568df051b822ccaacc54ee5bb84b8c4828722f8938f3ff61e98dd9` | [Tải tệp](https://huggingface.co/datasets/Kisukabe/hf-models-raw-2022-2026/resolve/main/hf_models_likes_raw.jsonl) |
+| `hf_models_downloads_raw.jsonl` | `Kisukabe/hf-models-raw-2022-2026` | `33,70 MiB` (`35.332.611` B) | `e8da5156b6c756cf06c8e22f1712283edb7ee78b138428b0db1c92f52fbd447d` | [Tải tệp](https://huggingface.co/datasets/Kisukabe/hf-models-raw-2022-2026/resolve/main/hf_models_downloads_raw.jsonl) |
+| `openalex_papers_raw.jsonl` | `Kisukabe/openalex-papers-raw-2022-2026` | `46,00 MiB` (`48.235.327` B) | `d2b50cce9678b525eceb35dedb0d62d225d5503064c29738dc04aea4ab37c699` | [Tải tệp](https://huggingface.co/datasets/Kisukabe/openalex-papers-raw-2022-2026/resolve/main/openalex_papers_raw.jsonl) |
+| `hf_daily_papers_raw.jsonl` | `Kisukabe/openalex-papers-raw-2022-2026` | `115,98 MiB` (`121.616.467` B) | `7e4f5ce0bbcc674c0cde99a61a3a678cee3f03fda14434679be08e4713b76877` | [Tải tệp](https://huggingface.co/datasets/Kisukabe/openalex-papers-raw-2022-2026/resolve/main/hf_daily_papers_raw.jsonl) |
+
+Chọn **1 trong 3 cách** sau để tải về `data/raw/`:
+
+**Cách A — Tải tự động bằng lệnh Python của dự án (khuyến nghị):**
 ```bash
 python chay.py --giai-doan nap --tu-dong-tai --cau-hinh cau_hinh.yaml
 ```
 
-**Cách 2 — Tải thủ công từ Hugging Face:** tải 4 tệp JSONL dưới đây đặt vào thư mục `data/raw/`:
-- Từ [`Kisukabe/hf-models-raw-2022-2026`](https://huggingface.co/datasets/Kisukabe/hf-models-raw-2022-2026): `hf_models_likes_raw.jsonl`, `hf_models_downloads_raw.jsonl`
-- Từ [`Kisukabe/openalex-papers-raw-2022-2026`](https://huggingface.co/datasets/Kisukabe/openalex-papers-raw-2022-2026): `openalex_papers_raw.jsonl`, `hf_daily_papers_raw.jsonl`
-
-### 4. Chạy toàn bộ pipeline (chạy offline sau bước 3)
-
+**Cách B — Tải trực tiếp 4 tệp bằng `curl`:**
 ```bash
-python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
+curl -L -o data/raw/hf_models_likes_raw.jsonl https://huggingface.co/datasets/Kisukabe/hf-models-raw-2022-2026/resolve/main/hf_models_likes_raw.jsonl
+curl -L -o data/raw/hf_models_downloads_raw.jsonl https://huggingface.co/datasets/Kisukabe/hf-models-raw-2022-2026/resolve/main/hf_models_downloads_raw.jsonl
+curl -L -o data/raw/openalex_papers_raw.jsonl https://huggingface.co/datasets/Kisukabe/openalex-papers-raw-2022-2026/resolve/main/openalex_papers_raw.jsonl
+curl -L -o data/raw/hf_daily_papers_raw.jsonl https://huggingface.co/datasets/Kisukabe/openalex-papers-raw-2022-2026/resolve/main/hf_daily_papers_raw.jsonl
 ```
 
-Hoặc chạy riêng từng giai đoạn:
+**Cách C — Clone trực tiếp 2 repo dataset từ Hugging Face (cần `git-lfs`):**
+```bash
+git lfs install
+git clone https://huggingface.co/datasets/Kisukabe/hf-models-raw-2022-2026 /tmp/hf_models_raw
+git clone https://huggingface.co/datasets/Kisukabe/openalex-papers-raw-2022-2026 /tmp/hf_papers_raw
+cp /tmp/hf_models_raw/*.jsonl /tmp/hf_papers_raw/*.jsonl data/raw/
+```
+
+*(Kiểm tra lại toàn vẹn mã băm sau khi tải: `shasum -a 256 data/raw/*.jsonl`)*
+
+#### 3. Chạy pipeline (hoạt động hoàn toàn offline sau bước 2)
 
 ```bash
+# Chạy toàn bộ 4 giai đoạn
+python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
+
+# Hoặc chạy riêng từng giai đoạn
 python chay.py --giai-doan nap
 python chay.py --giai-doan lam-sach
 python chay.py --giai-doan phan-tich
 python chay.py --giai-doan bieu-do
 ```
 
-### 5. Chạy kiểm thử tự động (không cần mạng và không cần tệp trong `data/`)
+#### 4. Chạy kiểm thử tự động (không cần mạng và không cần tệp trong `data/`)
 
 ```bash
 pytest -q
@@ -126,10 +150,11 @@ DoAnCuoiKy/
 │   ├── tom_tat.json                 # Tóm tắt các chỉ số chính và danh sách đầu ra
 │   └── nhat_ky.log                  # Nhật ký chạy của pipeline
 └── tai_lieu/
+    ├── BAO_CAO.pdf                  # Báo cáo đồ án cuối kỳ
+    ├── SLIDE.pdf                    # Slide trình chiếu bảo vệ
     ├── tu_dien_du_lieu.md           # Từ điển dữ liệu chi tiết từng cột
     ├── YEU_CAU_EDA.md               # Đặc tả yêu cầu phân tích EDA
-    ├── QUY_TRINH_PHOI_HOP_NHOM.md   # Quy trình phối hợp nhóm
-    └── HUONG_DAN_GIT_VA_GITHUB.md   # Tài liệu tự học Git/GitHub cho thành viên mới trong nhóm
+    └── QUY_TRINH_PHOI_HOP_NHOM.md   # Quy trình phối hợp nhóm
 ```
 
 ## Danh sách lớp
